@@ -427,6 +427,19 @@ def process_captured_photos(
     return processed_images
 
 
+def prepare_camera(camera):
+    """Reinitialize and configure the camera before a photo capture."""
+    log("Reinitializing Nikon camera...")
+
+    camera.exit()
+    time.sleep(0.5)
+
+    camera.init()
+    time.sleep(0.5)
+
+    configure_camera(camera)
+
+
 def capture_photo(
     camera,
     foreground_path,
@@ -439,20 +452,6 @@ def capture_photo(
     CAPTURE_FOLDER.mkdir(parents=True, exist_ok=True)
 
     try:
-        # --------------------------------------------------
-        # Reinitialize camera connection.
-        # This preserves the existing autofocus workaround.
-        # --------------------------------------------------
-        log("Reinitializing Nikon camera...")
-
-        camera.exit()
-        time.sleep(0.5)
-
-        camera.init()
-        time.sleep(0.5)
-
-        configure_camera(camera)
-
         # --------------------------------------------------
         # Autofocus.
         # --------------------------------------------------

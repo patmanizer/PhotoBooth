@@ -14,6 +14,7 @@ import qrcode
 from .capture import (
     capture_photo,
     next_main_foreground_path,
+    prepare_camera,
     process_captured_photos,
     save_capture_output,
 )
@@ -139,6 +140,7 @@ def stream_live_view():
     initialized = False
     hand_detector = None
     image_executor = ThreadPoolExecutor(max_workers=1)
+    camera_executor = ThreadPoolExecutor(max_workers=1)
     foreground_cycler = ForegroundCycler()
     cached_foreground = None
     cached_frame_size = None
@@ -153,6 +155,7 @@ def stream_live_view():
         initialized = True
 
         log("Nikon D7000 initialized.")
+        camera_setup_future = camera_executor.submit(prepare_camera, camera)
 
         # --------------------------------------------------
         # Initialize MediaPipe.
@@ -162,6 +165,8 @@ def stream_live_view():
         hand_detector = create_hand_detector()
 
         log("MediaPipe ready.")
+        camera_setup_future.result()
+        camera_setup_future = None
 
         # --------------------------------------------------
         # Gesture state.
@@ -179,6 +184,7 @@ def stream_live_view():
         capture_main_foreground_path = None
         capture_prompt = None
         countdown_started_at = None
+        last_frame = None
         processing_futures = []
         # Process each photo in the worker while the burst continues.
         processing_future = None
@@ -232,24 +238,35 @@ def stream_live_view():
 
             if live_view_active:
 
-                # Get camera preview.
-                camera_file = camera.capture_preview()
+                if (
+                    camera_setup_future is not None
+                    and not camera_setup_future.done()
+                ):
+                    frame = last_frame.copy()
+                else:
+                    if camera_setup_future is not None:
+                        camera_setup_future.result()
 
-                file_data = camera_file.get_data_and_size()
-                data_bytes = memoryview(file_data).tobytes()
+                    # Get camera preview.
+                    camera_file = camera.capture_preview()
 
-                image_array = np.frombuffer(
-                    data_bytes,
-                    dtype=np.uint8,
-                )
+                    file_data = camera_file.get_data_and_size()
+                    data_bytes = memoryview(file_data).tobytes()
 
-                frame = cv2.imdecode(
-                    image_array,
-                    cv2.IMREAD_COLOR,
-                )
+                    image_array = np.frombuffer(
+                        data_bytes,
+                        dtype=np.uint8,
+                    )
 
-                if frame is None:
-                    continue
+                    frame = cv2.imdecode(
+                        image_array,
+                        cv2.IMREAD_COLOR,
+                    )
+
+                    if frame is None:
+                        continue
+
+                    last_frame = frame.copy()
 
                 portrait_burst = capture_sequence_count in (2, 3)
                 if portrait_burst:
@@ -516,12 +533,19 @@ def stream_live_view():
                 time.sleep(0.2)
 
                 foreground_path = foreground_cycler.current_path
+                if camera_setup_future is not None:
+                    camera_setup_future.result()
+
                 # Hold downloaded image data until the final shot is captured.
                 captured_photo = capture_photo(
                     camera,
                     foreground_path,
                     crop_to_portrait=capture_sequence_count in (2, 3),
                     apply_individual_foreground=capture_sequence_count > 1,
+                )
+                camera_setup_future = camera_executor.submit(
+                    prepare_camera,
+                    camera,
                 )
                 if captured_photo is not None:
                     processing_futures.append(
@@ -564,6 +588,8 @@ def stream_live_view():
 
         if hand_detector:
             hand_detector.close()
+
+        camera_executor.shutdown(wait=True)
 
         if initialized:
             camera.exit()

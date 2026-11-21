@@ -185,6 +185,7 @@ def stream_live_view():
         capture_prompt = None
         countdown_started_at = None
         last_frame = None
+        camera_reconnect_attempts = 0
         processing_futures = []
         # Process each photo in the worker while the burst continues.
         processing_future = None
@@ -248,7 +249,19 @@ def stream_live_view():
                         camera_setup_future.result()
 
                     # Get camera preview.
-                    camera_file = camera.capture_preview()
+                    try:
+                        camera_file = camera.capture_preview()
+                    except gp.GPhoto2Error as exc:
+                        if camera_reconnect_attempts >= 1:
+                            raise
+
+                        camera_reconnect_attempts += 1
+                        log(f"Camera preview failed; reconnecting: {exc}")
+                        camera_setup_future = camera_executor.submit(
+                            prepare_camera,
+                            camera,
+                        )
+                        continue
 
                     file_data = camera_file.get_data_and_size()
                     data_bytes = memoryview(file_data).tobytes()
@@ -266,6 +279,7 @@ def stream_live_view():
                     if frame is None:
                         continue
 
+                    camera_reconnect_attempts = 0
                     last_frame = frame.copy()
 
                 portrait_burst = capture_sequence_count in (2, 3)
@@ -592,7 +606,10 @@ def stream_live_view():
         camera_executor.shutdown(wait=True)
 
         if initialized:
-            camera.exit()
+            try:
+                camera.exit()
+            except gp.GPhoto2Error as exc:
+                log(f"Could not close camera cleanly: {exc}")
 
         image_executor.shutdown(wait=True)
 

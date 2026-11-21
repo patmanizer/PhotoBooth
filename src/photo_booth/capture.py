@@ -431,7 +431,11 @@ def prepare_camera(camera):
     """Reinitialize and configure the camera before a photo capture."""
     log("Reinitializing Nikon camera...")
 
-    camera.exit()
+    try:
+        camera.exit()
+    except gp.GPhoto2Error as exc:
+        log(f"Camera was unavailable during shutdown; reconnecting: {exc}")
+
     time.sleep(0.5)
 
     camera.init()

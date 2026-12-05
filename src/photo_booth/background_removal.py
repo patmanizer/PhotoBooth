@@ -2,6 +2,8 @@
 
 import io
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 
 import numpy as np
 from PIL import Image
@@ -86,6 +88,11 @@ class _HailoModNetSession:
         self._output_name = self._model.outputs[0].name
         self._configuration = self._model.configure()
         self._configured_model = self._configuration.__enter__()
+        self._output_buffer = np.empty(self._output_model_shape, dtype=np.float32)
+        self._bindings = self._configured_model.create_bindings(
+            output_buffers={self._output_name: self._output_buffer},
+        )
+        self._inference_lock = Lock()
 
     def remove_background(self, image_data):
         """Return the input image as a PNG with MODNet's predicted alpha matte."""
@@ -103,20 +110,28 @@ class _HailoModNetSession:
         model_image = Image.new("RGB", (self._input_width, self._input_height), (128, 128, 128))
         model_image.paste(fitted, (offset_x, offset_y))
 
-        input_tensor = (np.asarray(model_image, dtype=np.float32) - 127.5) / 127.5
+        input_tensor = np.asarray(model_image, dtype=np.float32)
+        np.subtract(input_tensor, 127.5, out=input_tensor)
+        np.divide(input_tensor, 127.5, out=input_tensor)
         if self._input_layout == "CHW":
             input_tensor = np.transpose(input_tensor, (2, 0, 1))
         if len(self._input_model_shape) == 4:
             input_tensor = input_tensor[np.newaxis, ...]
         input_tensor = np.ascontiguousarray(input_tensor)
 
-        output_buffer = np.empty(self._output_model_shape, dtype=np.float32)
-        bindings = self._configured_model.create_bindings(
-            output_buffers={self._output_name: output_buffer},
+        inference_started_at = monotonic()
+        with self._inference_lock:
+            self._bindings.input().set_buffer(input_tensor)
+            self._configured_model.run([self._bindings], timeout=30000)
+            matte = np.array(
+                self._bindings.output().get_buffer(),
+                dtype=np.float32,
+                copy=True,
+            )
+        log(
+            f"MODNet HEF inference finished in "
+            f"{monotonic() - inference_started_at:.2f} seconds."
         )
-        bindings.input().set_buffer(input_tensor)
-        self._configured_model.run([bindings], timeout=30000)
-        matte = np.asarray(bindings.output().get_buffer(), dtype=np.float32)
         if len(self._output_model_shape) == 4:
             matte = matte[0]
         if self._output_layout == "HWC":

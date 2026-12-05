@@ -22,6 +22,7 @@ def _request_json(path: str, payload: dict) -> dict:
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {CLOUDFLARE_API_SECRET}",
+            "User-Agent": "PhotoBooth/1.0",
         },
         method="POST",
     )

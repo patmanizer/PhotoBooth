@@ -94,8 +94,8 @@ class _HailoModNetSession:
         )
         self._inference_lock = Lock()
 
-    def remove_background(self, image_data):
-        """Return the input image as a PNG with MODNet's predicted alpha matte."""
+    def remove_background_image(self, image_data):
+        """Return the input image with MODNet's predicted alpha matte."""
 
         with Image.open(io.BytesIO(image_data)) as image:
             source = image.convert("RGB")
@@ -161,7 +161,12 @@ class _HailoModNetSession:
         )
         alpha = fitted_matte.resize(source.size, Image.Resampling.LANCZOS).convert("L")
         source.putalpha(alpha)
+        return source
 
+    def remove_background(self, image_data):
+        """Return the input image as a PNG with MODNet's predicted alpha matte."""
+
+        source = self.remove_background_image(image_data)
         output = io.BytesIO()
         source.save(output, format="PNG")
         return output.getvalue()
@@ -206,3 +211,14 @@ def remove_background(image_data, session):
     if isinstance(session, _HailoModNetSession):
         return session.remove_background(image_data)
     return remove(image_data, session=session)
+
+
+def remove_background_image(image_data, session):
+    """Return a foreground RGBA image without encoding an intermediate PNG."""
+
+    if isinstance(session, _HailoModNetSession):
+        return session.remove_background_image(image_data)
+
+    result = remove_background(image_data, session)
+    with Image.open(io.BytesIO(result)) as image:
+        return image.convert("RGBA")

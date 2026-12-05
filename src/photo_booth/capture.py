@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from .background_removal import (
     get_background_removal_model_name,
     get_background_removal_session,
-    remove_background,
+    remove_background_image,
 )
 from .camera import autofocus, configure_camera
 from .config import (
@@ -194,7 +194,7 @@ def _process_captured_image(
         removal_started_at = time.monotonic()
         log(f"Background removal started with {get_background_removal_model_name()}.")
         removal_session = _get_background_removal_session()
-        image_without_background = remove_background(
+        subject = remove_background_image(
             image_data_for_processing,
             removal_session,
         )
@@ -202,11 +202,10 @@ def _process_captured_image(
         log(f"Background removal finished in {removal_duration:.2f} seconds.")
         backdrop_path = _next_backdrop_path()
     else:
-        image_without_background = image_data_for_processing
+        with Image.open(io.BytesIO(image_data_for_processing)) as subject_image:
+            subject = subject_image.convert("RGBA")
 
     capture_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    with Image.open(io.BytesIO(image_without_background)) as subject_image:
-        subject = subject_image.convert("RGBA")
 
     if VIRTUAL_BACKDROP_ENABLED:
         backdrop_started_at = time.monotonic()

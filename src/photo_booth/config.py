@@ -23,6 +23,11 @@ DROPBOX_REFRESH_TOKEN = os.environ.get("DROPBOX_REFRESH_TOKEN", "")
 DROPBOX_APP_KEY = os.environ.get("DROPBOX_APP_KEY", "")
 DROPBOX_APP_SECRET = os.environ.get("DROPBOX_APP_SECRET", "")
 DROPBOX_UPLOAD_PATH = os.environ.get("DROPBOX_UPLOAD_PATH", "/PhotoBooth/output")
+CLOUDFLARE_WORKER_URL = os.environ.get(
+    "PHOTOBOOTH_CLOUDFLARE_WORKER_URL",
+    "https://photobooth.patrickrowenamendoza.workers.dev",
+).rstrip("/")
+CLOUDFLARE_API_SECRET = os.environ.get("PHOTOBOOTH_CLOUDFLARE_API_SECRET", "")
 DROPBOX_QR_DISPLAY_SECONDS = 20.0
 INDIVIDUAL_BACKDROP_FOLDER = PROJECT_ROOT / "resources" / "individual_backdrop"
 INDIVIDUAL_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "individual_foreground"

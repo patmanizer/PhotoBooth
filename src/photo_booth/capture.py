@@ -5,6 +5,8 @@ import math
 import os
 import random
 import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +24,7 @@ from .background_removal import (
 from .camera import autofocus, configure_camera
 from .config import (
     CAPTURE_FOLDER,
+    CLOUDFLARE_API_SECRET,
     COLLAGE_BACKGROUND_FOLDER,
     INDIVIDUAL_BACKDROP_FOLDER,
     MAIN_FOREGROUND_FOLDER,
@@ -31,6 +34,7 @@ from .config import (
     VIRTUAL_BACKDROP_ENABLED,
 )
 from .dropbox_upload import upload_output_photo as upload_output_photo_to_dropbox
+from .cloudflare_upload import mark_photo_ready, register_photo
 from .foregrounds import fit_foreground
 from .logging_utils import log
 
@@ -54,6 +58,30 @@ _COLLAGE_BACKGROUND_EXTENSIONS = {
 }
 _backdrop_index = 0
 _main_foreground_index = 0
+
+# Dropbox uploads run independently so the permanent QR URL can be shown
+# as soon as the final image has been saved and registered with Cloudflare.
+_dropbox_upload_executor = ThreadPoolExecutor(
+    max_workers=2,
+    thread_name_prefix="photobooth-dropbox",
+)
+
+
+def _upload_and_publish_photo(photo_id: str, output_path: Path) -> None:
+    """Upload a finished image to Dropbox and publish its shared URL."""
+    try:
+        shared_url = upload_output_photo_to_dropbox(output_path)
+        if not shared_url:
+            log(
+                f"Dropbox upload did not return a shared URL for {output_path}; "
+                "the Cloudflare page will remain in its uploading state."
+            )
+            return
+
+        mark_photo_ready(photo_id, shared_url)
+        log(f"Cloudflare photo URL is ready: {photo_id}")
+    except Exception as exc:
+        log(f"Background Dropbox/Cloudflare upload failed for {photo_id}: {exc}")
 
 
 @dataclass(frozen=True)
@@ -392,6 +420,29 @@ def save_capture_output(
 
     output_path = _create_capture_output(captures, main_foreground_path)
     log(f"Photo output saved to: {output_path}")
+
+    # When Cloudflare is configured, register the permanent URL immediately.
+    # Dropbox upload and the /api/ready update then happen in the background.
+    if CLOUDFLARE_API_SECRET:
+        photo_id = uuid.uuid4().hex[:16]
+        try:
+            permanent_url = register_photo(photo_id)
+        except Exception as exc:
+            log(
+                f"Cloudflare registration failed; falling back to the "
+                f"existing synchronous Dropbox flow: {exc}"
+            )
+        else:
+            _dropbox_upload_executor.submit(
+                _upload_and_publish_photo,
+                photo_id,
+                output_path,
+            )
+            log(f"Permanent PhotoBooth URL registered: {permanent_url}")
+            return output_path, permanent_url
+
+    # Preserve the original Dropbox-only behavior when Cloudflare is not
+    # configured or when registration fails.
     dropbox_shared_url = upload_output_photo_to_dropbox(output_path)
     return output_path, dropbox_shared_url
 

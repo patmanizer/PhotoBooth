@@ -3,7 +3,7 @@
 import math
 import random
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import cv2
 import gphoto2 as gp
@@ -187,11 +187,34 @@ def stream_live_view():
         dropbox_display_rendered_frame = None
         dropbox_display_countdown = None
         dropbox_display_until = None
+        dropbox_uploads: list[tuple[str, Future[str | None], tuple[int, ...]]] = []
 
         # --------------------------------------------------
         # Live-view loop.
         # --------------------------------------------------
         while True:
+            for upload in dropbox_uploads.copy():
+                output_path, upload_future, frame_shape = upload
+                if not upload_future.done():
+                    continue
+                dropbox_uploads.remove(upload)
+                try:
+                    shared_url = upload_future.result()
+                    if shared_url:
+                        dropbox_display_frame = _create_dropbox_display_frame(
+                            output_path,
+                            shared_url,
+                            frame_shape,
+                            scale=_DISPLAY_SCALE,
+                        )
+                        dropbox_display_rendered_frame = None
+                        dropbox_display_countdown = None
+                        dropbox_display_until = (
+                            time.monotonic() + DROPBOX_QR_DISPLAY_SECONDS
+                        )
+                except Exception:
+                    pass
+
             if dropbox_display_until is not None:
                 seconds_remaining = max(
                     0,
@@ -446,18 +469,10 @@ def stream_live_view():
                 try:
                     output = processing_future.result()
                     if output is not None:
-                        output_path, shared_url = output
-                        if shared_url:
-                            dropbox_display_frame = _create_dropbox_display_frame(
-                                output_path,
-                                shared_url,
-                                frame.shape,
-                                scale=_DISPLAY_SCALE,
-                            )
-                            dropbox_display_rendered_frame = None
-                            dropbox_display_countdown = None
-                            dropbox_display_until = (
-                                time.monotonic() + DROPBOX_QR_DISPLAY_SECONDS
+                        output_path, upload_future = output
+                        if upload_future is not None:
+                            dropbox_uploads.append(
+                                (str(output_path), upload_future, frame.shape)
                             )
                 except Exception as exc:
                     log(f"Photo output error: {exc}")

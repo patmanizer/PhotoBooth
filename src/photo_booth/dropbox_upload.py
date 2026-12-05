@@ -5,6 +5,7 @@ import errno
 import json
 import ssl
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 from urllib.error import HTTPError, URLError
@@ -35,6 +36,7 @@ _CONNECTION_RESET_RETRY_DELAYS_SECONDS = (1, 2)
 # The short-lived access token is kept in memory and refreshed as needed.
 _access_token = ""
 _TOKEN_REFRESH_LOCK = Lock()
+_UPLOAD_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dropbox-upload")
 
 
 class _DropboxAPIError(RuntimeError):
@@ -327,3 +329,16 @@ def upload_output_photo(photo_path: Path) -> str | None:
         raise RuntimeError("Dropbox returned an invalid shared photo URL")
 
     return shared_url
+
+
+def upload_output_photo_async(photo_path: Path) -> Future[str | None]:
+    """Upload a completed photo in the background and return its result future."""
+
+    def upload_with_logging():
+        try:
+            return upload_output_photo(photo_path)
+        except Exception as exc:
+            log(f"Dropbox upload error: {exc}")
+            raise
+
+    return _UPLOAD_EXECUTOR.submit(upload_with_logging)

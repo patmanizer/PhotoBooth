@@ -5,6 +5,7 @@ import math
 import os
 import random
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -30,7 +31,7 @@ from .config import (
     SAVE_RAW_FILES,
     VIRTUAL_BACKDROP_ENABLED,
 )
-from .dropbox_upload import upload_output_photo as upload_output_photo_to_dropbox
+from .dropbox_upload import upload_output_photo_async
 from .foregrounds import fit_foreground
 from .logging_utils import log
 
@@ -383,7 +384,7 @@ def _create_capture_output(
 def save_capture_output(
     captures: Sequence[Path],
     main_foreground_path: Path,
-) -> tuple[Path, str | None] | None:
+) -> tuple[Path, Future[str | None]] | None:
     """Create the output after the captured images are processed."""
 
     if not captures:
@@ -391,8 +392,8 @@ def save_capture_output(
 
     output_path = _create_capture_output(captures, main_foreground_path)
     log(f"Photo output saved to: {output_path}")
-    dropbox_shared_url = upload_output_photo_to_dropbox(output_path)
-    return output_path, dropbox_shared_url
+    upload_future = upload_output_photo_async(output_path)
+    return output_path, upload_future
 
 
 def process_captured_photos(

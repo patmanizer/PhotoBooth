@@ -201,6 +201,7 @@ def stream_live_view():
                 try:
                     shared_url = upload_future.result()
                     if shared_url:
+                        log("Dropbox upload complete; displaying photo QR code.")
                         dropbox_display_frame = _create_dropbox_display_frame(
                             output_path,
                             shared_url,
@@ -212,8 +213,10 @@ def stream_live_view():
                         dropbox_display_until = (
                             time.monotonic() + DROPBOX_QR_DISPLAY_SECONDS
                         )
-                except Exception:
-                    pass
+                    else:
+                        log("Dropbox upload finished without a shared URL; QR code not displayed.")
+                except Exception as exc:
+                    log(f"Could not display Dropbox QR code: {exc}")
 
             if dropbox_display_until is not None:
                 seconds_remaining = max(

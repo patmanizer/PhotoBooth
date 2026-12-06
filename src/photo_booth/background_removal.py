@@ -148,7 +148,7 @@ class _HailoModNetSession:
         source.putalpha(alpha)
 
         output = io.BytesIO()
-        source.save(output, format="PNG")
+        source.save(output, format="PNG", compress_level=3)
         return output.getvalue()
 
 

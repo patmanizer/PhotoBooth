@@ -268,7 +268,7 @@ def _process_captured_image(
             foreground = fit_foreground(foreground_image, composite.size)
         final_image = Image.alpha_composite(composite, foreground)
 
-    final_image.save(output_path)
+    final_image.save(output_path, compress_level=3)
 
     return output_path
 
@@ -295,7 +295,7 @@ def _create_capture_output(
                 source.convert("RGBA"),
                 main_foreground_path,
             )
-            final_image.save(output_path)
+            final_image.save(output_path, compress_level=3)
         output_duration = time.monotonic() - output_started_at
         log(f"Final photo file creation finished in {output_duration:.2f} seconds.")
         return output_path
@@ -403,7 +403,10 @@ def _create_capture_output(
         collage.paste(rotated_photo, position, rotated_photo)
 
     # Apply the main foreground across the completed collage, not per photo.
-    _apply_main_foreground(collage, main_foreground_path).save(output_path)
+    _apply_main_foreground(collage, main_foreground_path).save(
+        output_path,
+        compress_level=3,
+    )
     output_duration = time.monotonic() - output_started_at
     log(f"Final photo file creation finished in {output_duration:.2f} seconds.")
     return output_path

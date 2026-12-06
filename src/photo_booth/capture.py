@@ -70,6 +70,7 @@ _dropbox_upload_executor = ThreadPoolExecutor(
 def _upload_and_publish_photo(photo_id: str, output_path: Path) -> None:
     """Upload a finished image to Dropbox and publish its shared URL."""
     try:
+        log(f"Dropbox upload started for: {output_path}")
         shared_url = upload_output_photo_to_dropbox(output_path)
         if not shared_url:
             log(
@@ -452,6 +453,7 @@ def save_capture_output(
 
     # Preserve the original Dropbox-only behavior when Cloudflare is not
     # configured or when registration fails.
+    log(f"Dropbox upload started for: {output_path}")
     dropbox_shared_url = upload_output_photo_to_dropbox(output_path)
     return output_path, dropbox_shared_url
 

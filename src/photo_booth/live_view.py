@@ -24,7 +24,9 @@ from .config import (
     PHOTO_PROMPTS,
     PROCESSING_PROMPTS,
     PROMPT_DISPLAY_SECONDS,
+    VIRTUAL_BACKDROP_ENABLED,
 )
+from .background_removal import get_background_removal_session
 from .drawing import (
     _draw_centered_text,
     draw_capture_countdown,
@@ -114,6 +116,24 @@ def _process_captured_photo(captured_photo):
     return processed_images[0]
 
 
+def _preload_background_removal():
+    """Load the selected model before capture processing starts."""
+    started_at = time.monotonic()
+    get_background_removal_session()
+    log(
+        "Background removal model ready in "
+        f"{time.monotonic() - started_at:.2f} seconds."
+    )
+
+
+def _log_background_removal_preload_error(future):
+    """Report a model preload failure; capture processing will retry it."""
+    try:
+        future.result()
+    except Exception as exc:
+        log(f"Background removal model preload failed: {exc}")
+
+
 def _save_capture_batch(processing_futures, main_foreground_path):
     """Create the final output after all individually queued photos finish."""
     processed_images = []
@@ -144,6 +164,7 @@ def stream_live_view():
     cached_frame_size = None
     cached_foreground_display_path = None
     live_view_window_open = False
+    background_removal_preload_started = False
 
     try:
         # --------------------------------------------------
@@ -484,6 +505,18 @@ def stream_live_view():
                 capture_main_foreground_path = next_main_foreground_path()
                 capture_prompt = random.choice(PHOTO_PROMPTS)
                 countdown_started_at = None
+
+                if (
+                    VIRTUAL_BACKDROP_ENABLED
+                    and not background_removal_preload_started
+                ):
+                    preload_future = image_executor.submit(
+                        _preload_background_removal,
+                    )
+                    preload_future.add_done_callback(
+                        _log_background_removal_preload_error,
+                    )
+                    background_removal_preload_started = True
 
                 gesture_capture_count = None
                 gesture_start = None

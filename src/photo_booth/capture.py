@@ -205,6 +205,7 @@ def _process_captured_image(
 
     # Convert Nikon RAW files to JPEG before image processing.
     if original_extension.lower() in (".nef", ".nrw"):
+        raw_conversion_started_at = time.monotonic()
         with rawpy.imread(io.BytesIO(image_data)) as raw_image:
             full_resolution_image = raw_image.postprocess()
 
@@ -215,6 +216,8 @@ def _process_captured_image(
             quality=95,
         )
         image_data_for_processing = jpeg_buffer.getvalue()
+        raw_conversion_duration = time.monotonic() - raw_conversion_started_at
+        log(f"RAW conversion finished in {raw_conversion_duration:.2f} seconds.")
     else:
         image_data_for_processing = image_data
 
@@ -222,11 +225,14 @@ def _process_captured_image(
         removal_started_at = time.monotonic()
         log(f"Background removal started with {get_background_removal_model_name()}.")
         removal_session = _get_background_removal_session()
+        inference_started_at = time.monotonic()
         image_without_background = remove_background(
             image_data_for_processing,
             removal_session,
         )
+        inference_duration = time.monotonic() - inference_started_at
         removal_duration = time.monotonic() - removal_started_at
+        log(f"Background removal inference finished in {inference_duration:.2f} seconds.")
         log(f"Background removal finished in {removal_duration:.2f} seconds.")
         backdrop_path = _next_backdrop_path()
     else:

@@ -92,7 +92,7 @@ class CapturedPhoto:
 
     image_data: bytes
     original_extension: str
-    foreground_path: Path
+    foreground_path: Path | None
     backdrop_folder: Path
     crop_to_portrait: bool
     apply_individual_foreground: bool
@@ -150,15 +150,13 @@ def _random_collage_background_path():
     return random.choice(backgrounds)
 
 
-def next_main_foreground_path():
-    """Return the next main foreground in alphabetical cycle order."""
+def next_main_foreground_path() -> Path | None:
+    """Return the next main foreground, or None when none are configured."""
 
     global _main_foreground_index
 
     if not MAIN_FOREGROUND_FOLDER.is_dir():
-        raise FileNotFoundError(
-            f"Main foreground folder not found: {MAIN_FOREGROUND_FOLDER}"
-        )
+        return None
 
     foregrounds = sorted(
         (
@@ -170,10 +168,7 @@ def next_main_foreground_path():
         key=lambda path: path.name.lower(),
     )
     if not foregrounds:
-        raise FileNotFoundError(
-            "No supported main foreground images found in "
-            f"{MAIN_FOREGROUND_FOLDER}"
-        )
+        return None
 
     foreground_path = foregrounds[_main_foreground_index % len(foregrounds)]
     _main_foreground_index += 1
@@ -183,6 +178,9 @@ def next_main_foreground_path():
 
 def _apply_main_foreground(image, foreground_path):
     """Overlay the selected main foreground over a finished output."""
+
+    if foreground_path is None:
+        return image
 
     with Image.open(foreground_path) as foreground_image:
         foreground = fit_foreground(foreground_image, image.size)
@@ -199,7 +197,7 @@ def _get_background_removal_session():
 def _process_captured_image(
     image_data,
     original_extension,
-    foreground_path,
+    foreground_path: Path | None,
     backdrop_folder,
     crop_to_portrait,
     apply_individual_foreground,
@@ -271,7 +269,7 @@ def _process_captured_image(
 
     output_path = CAPTURE_FOLDER / f"{capture_timestamp}_photo.png"
     final_image = composite
-    if apply_individual_foreground:
+    if apply_individual_foreground and foreground_path is not None:
         # Burst photos include the individual foreground before collage layout.
         with Image.open(foreground_path) as foreground_image:
             foreground = fit_foreground(foreground_image, composite.size)
@@ -284,7 +282,7 @@ def _process_captured_image(
 
 def _create_capture_output(
     captures: Sequence[Path],
-    main_foreground_path: Path,
+    main_foreground_path: Path | None,
 ) -> Path:
     """Save a single photo or a landscape collage of a capture sequence."""
 
@@ -423,7 +421,7 @@ def _create_capture_output(
 
 def save_capture_output(
     captures: Sequence[Path],
-    main_foreground_path: Path,
+    main_foreground_path: Path | None,
 ) -> tuple[Path, str | None] | None:
     """Create the output after the captured images are processed."""
 
@@ -494,7 +492,7 @@ def process_captured_photos(
 
 def capture_photo(
     camera,
-    foreground_path,
+    foreground_path: Path | None,
     backdrop_folder,
     crop_to_portrait=False,
     apply_individual_foreground=True,

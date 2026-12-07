@@ -33,38 +33,35 @@ class ForegroundCycler:
     """Cycle through foreground images in alphabetical order."""
 
     def __init__(self):
-        if not INDIVIDUAL_FOREGROUND_FOLDER.is_dir():
-            raise FileNotFoundError(
-                f"Individual foreground folder not found: {INDIVIDUAL_FOREGROUND_FOLDER}"
+        self._paths = (
+            sorted(
+                (
+                    path
+                    for path in INDIVIDUAL_FOREGROUND_FOLDER.iterdir()
+                    if path.is_file()
+                    and path.suffix.lower() in _FOREGROUND_EXTENSIONS
+                ),
+                key=lambda path: path.name.lower(),
             )
-
-        self._paths = sorted(
-            (
-                path
-                for path in INDIVIDUAL_FOREGROUND_FOLDER.iterdir()
-                if path.is_file()
-                and path.suffix.lower() in _FOREGROUND_EXTENSIONS
-            ),
-            key=lambda path: path.name.lower(),
+            if INDIVIDUAL_FOREGROUND_FOLDER.is_dir()
+            else []
         )
-        if not self._paths:
-            raise FileNotFoundError(
-                "No supported foreground images found in "
-                f"{INDIVIDUAL_FOREGROUND_FOLDER}"
-            )
 
         self._index = 0
 
     @property
-    def current_path(self) -> Path:
+    def current_path(self) -> Path | None:
         """Return the foreground currently shown in live view."""
 
+        if not self._paths:
+            return None
         return self._paths[self._index]
 
     def advance(self):
         """Select the next foreground image, wrapping at the end."""
 
-        self._index = (self._index + 1) % len(self._paths)
+        if self._paths:
+            self._index = (self._index + 1) % len(self._paths)
 
 
 def load_foreground(path, size):

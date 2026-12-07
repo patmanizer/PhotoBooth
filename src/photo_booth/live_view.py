@@ -42,7 +42,10 @@ from .foregrounds import (
     load_foreground,
     overlay_foreground,
 )
-from .gestures import get_raised_finger_count
+from .gestures import (
+    get_raised_finger_count,
+    is_palm_forward_and_up,
+)
 from .hand_detector import create_hand_detector
 from .logging_utils import log
 
@@ -344,16 +347,16 @@ def stream_live_view():
                         # for the first detected hand.
                         hand_landmarks = results.hand_landmarks[0]
 
-                        detected_finger_count = get_raised_finger_count(
-                            hand_landmarks
-                        )
-
-                        draw_gesture_progress(
-                            display_frame,
-                            hand_landmarks,
-                            0.0,
-                            detected_finger_count,
-                        )
+                        if is_palm_forward_and_up(hand_landmarks):
+                            detected_finger_count = get_raised_finger_count(
+                                hand_landmarks
+                            )
+                            draw_gesture_progress(
+                                display_frame,
+                                hand_landmarks,
+                                0.0,
+                                detected_finger_count,
+                            )
 
                 # ------------------------------------------
                 # Gesture hold timer.

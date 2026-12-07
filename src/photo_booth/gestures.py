@@ -136,15 +136,49 @@ def is_three_fingers_up(hand_landmarks):
 
 
 def get_raised_finger_count(hand_landmarks):
-    """Return the supported raised-finger gesture count, if any."""
+    """Return the number of lifted fingers, limited to supported 1-3 gestures."""
 
-    if is_one_finger_up(hand_landmarks):
-        return 1
-    if is_two_fingers_up(hand_landmarks):
-        return 2
-    if is_three_fingers_up(hand_landmarks):
-        return 3
-    return None
+    lifted_fingers = sum(
+        is_finger_up(hand_landmarks, tip, pip)
+        for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18))
+    )
+    return lifted_fingers if 1 <= lifted_fingers <= 3 else None
+
+
+def is_palm_forward_and_up(hand_landmarks):
+    """Return True when the palm faces forward and the hand points upward."""
+
+    wrist = hand_landmarks[0]
+    middle_tip = hand_landmarks[12]
+
+    vertical_distance = wrist.y - middle_tip.y
+    horizontal_distance = abs(wrist.x - middle_tip.x)
+
+    if vertical_distance <= 0:
+        return False
+    if vertical_distance < horizontal_distance * 1.2:
+        return False
+
+    index_mcp = hand_landmarks[5]
+    pinky_mcp = hand_landmarks[17]
+
+    ax = index_mcp.x - wrist.x
+    ay = index_mcp.y - wrist.y
+    az = index_mcp.z - wrist.z
+
+    bx = pinky_mcp.x - wrist.x
+    by = pinky_mcp.y - wrist.y
+    bz = pinky_mcp.z - wrist.z
+
+    nx = ay * bz - az * by
+    ny = az * bx - ax * bz
+    nz = ax * by - ay * bx
+
+    normal_length = (nx ** 2 + ny ** 2 + nz ** 2) ** 0.5
+    if normal_length == 0:
+        return False
+
+    return abs(nz) / normal_length >= 0.35
 
 
 def is_open_hand(hand_landmarks):

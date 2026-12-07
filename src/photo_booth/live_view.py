@@ -17,16 +17,18 @@ from .capture import (
     process_captured_photos,
     save_capture_output,
 )
+from .background_removal import get_background_removal_session
 from .config import (
     COUNTDOWN_SECONDS,
     DROPBOX_QR_DISPLAY_SECONDS,
     GESTURE_HOLD_TIME,
+    LANDSCAPE_BACKDROP_FOLDER,
     PHOTO_PROMPTS,
     PROCESSING_PROMPTS,
+    PORTRAIT_BACKDROP_FOLDER,
     PROMPT_DISPLAY_SECONDS,
     VIRTUAL_BACKDROP_ENABLED,
 )
-from .background_removal import get_background_removal_session
 from .drawing import (
     _draw_centered_text,
     draw_capture_countdown,
@@ -553,6 +555,11 @@ def stream_live_view():
                 captured_photo = capture_photo(
                     camera,
                     foreground_path,
+                    backdrop_folder=(
+                        LANDSCAPE_BACKDROP_FOLDER
+                        if capture_sequence_count == 1
+                        else PORTRAIT_BACKDROP_FOLDER
+                    ),
                     crop_to_portrait=capture_sequence_count in (2, 3),
                     apply_individual_foreground=capture_sequence_count > 1,
                 )

@@ -26,9 +26,10 @@ from .config import (
     CAPTURE_FOLDER,
     CLOUDFLARE_API_SECRET,
     COLLAGE_BACKGROUND_FOLDER,
-    INDIVIDUAL_BACKDROP_FOLDER,
+    LANDSCAPE_BACKDROP_FOLDER,
     MAIN_FOREGROUND_FOLDER,
     OUTPUT_FOLDER,
+    PORTRAIT_BACKDROP_FOLDER,
     RAW_FOLDER,
     SAVE_RAW_FILES,
     VIRTUAL_BACKDROP_ENABLED,
@@ -56,7 +57,7 @@ _COLLAGE_BACKGROUND_EXTENSIONS = {
     ".tif",
     ".tiff",
 }
-_backdrop_index = 0
+_backdrop_indices: dict[Path, int] = {}
 _main_foreground_index = 0
 
 # Dropbox uploads run independently so the permanent QR URL can be shown
@@ -92,24 +93,23 @@ class CapturedPhoto:
     image_data: bytes
     original_extension: str
     foreground_path: Path
+    backdrop_folder: Path
     crop_to_portrait: bool
     apply_individual_foreground: bool
 
 
-def _next_backdrop_path():
-    """Return the next supported individual_backdrop in alphabetical cycle order."""
+def _next_backdrop_path(backdrop_folder: Path):
+    """Return the next supported backdrop in alphabetical cycle order."""
 
-    global _backdrop_index
-
-    if not INDIVIDUAL_BACKDROP_FOLDER.is_dir():
+    if not backdrop_folder.is_dir():
         raise FileNotFoundError(
-            f"Individual backdrop folder not found: {INDIVIDUAL_BACKDROP_FOLDER}"
+            f"Backdrop folder not found: {backdrop_folder}"
         )
 
     backdrops = sorted(
         (
             path
-            for path in INDIVIDUAL_BACKDROP_FOLDER.iterdir()
+            for path in backdrop_folder.iterdir()
             if path.is_file()
             and path.suffix.lower() in _BACKDROP_EXTENSIONS
         ),
@@ -117,11 +117,12 @@ def _next_backdrop_path():
     )
     if not backdrops:
         raise FileNotFoundError(
-            f"No supported individual_backdrop images found in {INDIVIDUAL_BACKDROP_FOLDER}"
+            f"No supported backdrop images found in {backdrop_folder}"
         )
 
-    backdrop_path = backdrops[_backdrop_index % len(backdrops)]
-    _backdrop_index += 1
+    backdrop_index = _backdrop_indices.get(backdrop_folder, 0)
+    backdrop_path = backdrops[backdrop_index % len(backdrops)]
+    _backdrop_indices[backdrop_folder] = backdrop_index + 1
 
     return backdrop_path
 
@@ -199,6 +200,7 @@ def _process_captured_image(
     image_data,
     original_extension,
     foreground_path,
+    backdrop_folder,
     crop_to_portrait,
     apply_individual_foreground,
 ):
@@ -235,7 +237,7 @@ def _process_captured_image(
         removal_duration = time.monotonic() - removal_started_at
         log(f"Background removal inference finished in {inference_duration:.2f} seconds.")
         log(f"Background removal finished in {removal_duration:.2f} seconds.")
-        backdrop_path = _next_backdrop_path()
+        backdrop_path = _next_backdrop_path(backdrop_folder)
     else:
         image_without_background = image_data_for_processing
 
@@ -471,6 +473,7 @@ def process_captured_photos(
                 captured_photo.image_data,
                 captured_photo.original_extension,
                 captured_photo.foreground_path,
+                captured_photo.backdrop_folder,
                 captured_photo.crop_to_portrait,
                 captured_photo.apply_individual_foreground,
             )
@@ -492,6 +495,7 @@ def process_captured_photos(
 def capture_photo(
     camera,
     foreground_path,
+    backdrop_folder,
     crop_to_portrait=False,
     apply_individual_foreground=True,
 ) -> CapturedPhoto | None:
@@ -576,6 +580,7 @@ def capture_photo(
             image_data,
             original_extension,
             foreground_path,
+            backdrop_folder,
             crop_to_portrait,
             apply_individual_foreground,
         )

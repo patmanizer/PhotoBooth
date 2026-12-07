@@ -4,6 +4,7 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 from .config import (
+    MAX_HANDS,
     MODEL_PATH,
     MIN_HAND_DETECTION_CONFIDENCE,
     MIN_HAND_PRESENCE_CONFIDENCE,
@@ -26,7 +27,7 @@ def create_hand_detector():
     options = vision.HandLandmarkerOptions(
         base_options=base_options,
         running_mode=vision.RunningMode.VIDEO,
-        num_hands=1,
+        num_hands=MAX_HANDS,
         min_hand_detection_confidence=(
             MIN_HAND_DETECTION_CONFIDENCE
         ),

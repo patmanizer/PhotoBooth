@@ -1,5 +1,87 @@
 """Hand gesture recognition."""
 
+from .config import HAND_SELECTION_GRACE_FRAMES
+
+
+class HandSelector:
+    """Keep selecting the same handedness across detector result ordering."""
+
+    def __init__(self):
+        self._selected_handedness = None
+        self._last_wrist_position = None
+        self._missing_frames = 0
+
+    def select(self, hand_landmarks, handedness):
+        """Return the selected hand, waiting briefly before switching hands."""
+
+        if not hand_landmarks:
+            if self._mark_missing():
+                self._reset_selection()
+            return None
+
+        labels = [
+            categories[0].category_name if categories else None
+            for categories in (handedness or [])
+        ]
+
+        if (
+            self._selected_handedness is None
+            and self._last_wrist_position is None
+        ):
+            return self._select_hand(hand_landmarks, labels, 0)
+
+        candidates = [
+            index
+            for index in range(len(hand_landmarks))
+            if (
+                index < len(labels)
+                and labels[index] == self._selected_handedness
+            )
+        ]
+        if self._selected_handedness is None:
+            candidates = list(range(len(hand_landmarks)))
+
+        if candidates:
+            index = self._closest_hand(hand_landmarks, candidates)
+            self._missing_frames = 0
+            return self._select_hand(hand_landmarks, labels, index)
+
+        if not self._mark_missing():
+            return None
+
+        self._reset_selection()
+        return self._select_hand(hand_landmarks, labels, 0)
+
+    def _mark_missing(self):
+        self._missing_frames += 1
+        return self._missing_frames > HAND_SELECTION_GRACE_FRAMES
+
+    def _reset_selection(self):
+        self._selected_handedness = None
+        self._last_wrist_position = None
+        self._missing_frames = 0
+
+    def _closest_hand(self, hand_landmarks, candidates):
+        if self._last_wrist_position is None or len(candidates) == 1:
+            return candidates[0]
+
+        wrist_x, wrist_y = self._last_wrist_position
+        return min(
+            candidates,
+            key=lambda index: (
+                (hand_landmarks[index][0].x - wrist_x) ** 2
+                + (hand_landmarks[index][0].y - wrist_y) ** 2
+            ),
+        )
+
+    def _select_hand(self, hand_landmarks, labels, index):
+        self._selected_handedness = (
+            labels[index] if index < len(labels) else None
+        )
+        wrist = hand_landmarks[index][0]
+        self._last_wrist_position = (wrist.x, wrist.y)
+        return hand_landmarks[index]
+
 
 def is_finger_up(hand_landmarks, finger_tip, finger_pip):
     """Check whether a fingertip is above its PIP joint."""

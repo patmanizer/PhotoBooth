@@ -28,7 +28,7 @@ CLOUDFLARE_WORKER_URL = os.environ.get(
     "https://photobooth.patrickrowenamendoza.workers.dev",
 ).rstrip("/")
 CLOUDFLARE_API_SECRET = os.environ.get("PHOTOBOOTH_CLOUDFLARE_API_SECRET", "")
-DROPBOX_QR_DISPLAY_SECONDS = 20.0
+DROPBOX_QR_DISPLAY_SECONDS = 2.0
 INDIVIDUAL_BACKDROP_FOLDER = PROJECT_ROOT / "resources" / "individual_backdrop"
 INDIVIDUAL_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "individual_foreground"
 COLLAGE_BACKGROUND_FOLDER = PROJECT_ROOT / "resources" / "collage_background"

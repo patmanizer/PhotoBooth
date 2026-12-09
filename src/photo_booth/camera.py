@@ -8,6 +8,7 @@ from .config import (
     CAMERA_APERTURE,
     CAMERA_FLASH_MODE,
     CAMERA_ISO,
+    CAMERA_METERING_MODE,
     CAMERA_SHUTTER_SPEED,
 )
 from .logging_utils import log
@@ -70,6 +71,18 @@ def configure_camera(camera):
         camera.set_config(config, context)
 
         # --------------------------------------------------
+        # Metering mode: Center-weighted
+        # --------------------------------------------------
+        config = camera.get_config(context)
+        settings = config.get_child_by_name("capturesettings")
+        widget = settings.get_child_by_name("meteringmode")
+
+        log(f"Setting Metering Mode to {CAMERA_METERING_MODE}")
+
+        widget.set_value(CAMERA_METERING_MODE)
+        camera.set_config(config, context)
+
+        # --------------------------------------------------
         # Nikon flash mode: iTTL
         # --------------------------------------------------
         config = camera.get_config(context)
@@ -93,6 +106,7 @@ def configure_camera(camera):
             ("Exposure", "expprogram"),
             ("Aperture", "f-number"),
             ("Shutter", "shutterspeed"),
+            ("Metering", "meteringmode"),
             ("Flash", "nikonflashmode"),
         ):
             try:

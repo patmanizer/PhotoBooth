@@ -71,11 +71,11 @@ def configure_camera(camera):
         camera.set_config(config, context)
 
         # --------------------------------------------------
-        # Metering mode: Center-weighted
+        # Exposure metering mode: Center Weighted Average
         # --------------------------------------------------
         config = camera.get_config(context)
         settings = config.get_child_by_name("capturesettings")
-        widget = settings.get_child_by_name("meteringmode")
+        widget = settings.get_child_by_name("exposuremetermode")
 
         log(f"Setting Metering Mode to {CAMERA_METERING_MODE}")
 
@@ -106,7 +106,7 @@ def configure_camera(camera):
             ("Exposure", "expprogram"),
             ("Aperture", "f-number"),
             ("Shutter", "shutterspeed"),
-            ("Metering", "meteringmode"),
+            ("Metering", "exposuremetermode"),
             ("Flash", "nikonflashmode"),
         ):
             try:

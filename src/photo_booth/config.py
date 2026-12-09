@@ -34,6 +34,9 @@ LANDSCAPE_BACKDROP_FOLDER = PROJECT_ROOT / "resources" / "landscape_backdrop"
 INDIVIDUAL_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "individual_foreground"
 COLLAGE_BACKGROUND_FOLDER = PROJECT_ROOT / "resources" / "collage_background"
 MAIN_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "main_foreground"
+CANVAS_BACKGROUND_PATH = (
+    PROJECT_ROOT / "resources" / "canvas_background" / "canvas.jpg"
+)
 
 # Camera settings
 CAMERA_ISO = "200"

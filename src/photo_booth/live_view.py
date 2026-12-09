@@ -19,6 +19,7 @@ from .capture import (
 )
 from .background_removal import get_background_removal_session
 from .config import (
+    CANVAS_BACKGROUND_PATH,
     COUNTDOWN_SECONDS,
     DROPBOX_QR_DISPLAY_SECONDS,
     GESTURE_HOLD_TIME,
@@ -48,6 +49,77 @@ from .logging_utils import log
 
 _LIVE_VIEW_WINDOW = "Live View"
 _DISPLAY_SCALE = 3
+
+
+class _CanvasBackground:
+    """Render a fullscreen frame over a configurable background image."""
+
+    def __init__(self, path):
+        self.image = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        if self.image is None:
+            raise RuntimeError(f"Could not load canvas background: {path}")
+        self.size = None
+        self.fitted_image = None
+
+    def compose(self, frame, width, height):
+        if (width, height) != self.size:
+            scale = max(
+                width / self.image.shape[1],
+                height / self.image.shape[0],
+            )
+            resized = cv2.resize(
+                self.image,
+                (
+                    max(1, round(self.image.shape[1] * scale)),
+                    max(1, round(self.image.shape[0] * scale)),
+                ),
+                interpolation=(
+                    cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
+                ),
+            )
+            x = (resized.shape[1] - width) // 2
+            y = (resized.shape[0] - height) // 2
+            self.fitted_image = resized[y : y + height, x : x + width]
+            self.size = (width, height)
+
+        scale = min(
+            width / frame.shape[1],
+            height / frame.shape[0],
+        )
+        foreground = cv2.resize(
+            frame,
+            (
+                max(1, round(frame.shape[1] * scale)),
+                max(1, round(frame.shape[0] * scale)),
+            ),
+            interpolation=(
+                cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
+            ),
+        )
+        x = (width - foreground.shape[1]) // 2
+        y = (height - foreground.shape[0]) // 2
+        canvas = self.fitted_image.copy()
+        canvas[
+            y : y + foreground.shape[0],
+            x : x + foreground.shape[1],
+        ] = foreground
+        return canvas
+
+
+def _show_canvas_frame(frame, canvas_background):
+    """Show a fitted frame with the background image filling the fullscreen area."""
+    _, _, width, height = cv2.getWindowImageRect(_LIVE_VIEW_WINDOW)
+    if width <= 0 or height <= 0:
+        cv2.imshow(_LIVE_VIEW_WINDOW, frame)
+        cv2.waitKey(1)
+        _, _, width, height = cv2.getWindowImageRect(_LIVE_VIEW_WINDOW)
+    if width <= 0 or height <= 0:
+        raise RuntimeError("Could not determine the live-view display dimensions")
+
+    cv2.imshow(
+        _LIVE_VIEW_WINDOW,
+        canvas_background.compose(frame, width, height),
+    )
 
 
 def _upscale_display_frame(frame, interpolation=cv2.INTER_CUBIC):
@@ -157,6 +229,7 @@ def _save_capture_batch(processing_futures, main_foreground_path):
 def stream_live_view():
     """Run live view until the user presses Q."""
 
+    canvas_background = _CanvasBackground(CANVAS_BACKGROUND_PATH)
     camera = gp.Camera()
     initialized = False
     hand_detector = None
@@ -239,9 +312,9 @@ def stream_live_view():
                     )
                     dropbox_display_countdown = seconds_remaining
 
-                cv2.imshow(
-                    _LIVE_VIEW_WINDOW,
+                _show_canvas_frame(
                     dropbox_display_rendered_frame,
+                    canvas_background,
                 )
                 key = cv2.waitKey(1) & 0xFF
                 if key == ord("q"):
@@ -432,11 +505,11 @@ def stream_live_view():
                     )
                     live_view_window_open = True
 
-                cv2.imshow(
-                    _LIVE_VIEW_WINDOW,
+                _show_canvas_frame(
                     display_frame
                     if portrait_burst
                     else _upscale_display_frame(display_frame),
+                    canvas_background,
                 )
             elif processing_future is not None:
                 processing_frame = np.zeros(
@@ -452,9 +525,9 @@ def stream_live_view():
                     processing_prompt,
                     scale=_DISPLAY_SCALE,
                 )
-                cv2.imshow(
-                    _LIVE_VIEW_WINDOW,
+                _show_canvas_frame(
                     processing_frame,
+                    canvas_background,
                 )
 
             # --------------------------------------------------
@@ -543,9 +616,9 @@ def stream_live_view():
                     dtype=frame.dtype,
                 )
                 draw_steady_message(steady_frame, scale=_DISPLAY_SCALE)
-                cv2.imshow(
-                    _LIVE_VIEW_WINDOW,
+                _show_canvas_frame(
                     steady_frame,
+                    canvas_background,
                 )
                 cv2.waitKey(1)
 

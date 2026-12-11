@@ -3,7 +3,6 @@
 import io
 import math
 import os
-import random
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -127,27 +126,34 @@ def next_backdrop_path(backdrop_folder: Path) -> Path:
     return backdrop_path
 
 
-def _random_collage_background_path():
-    """Choose a supported collage background image at random."""
+def _next_collage_background_path():
+    """Return the next collage background in alphabetical cycle order."""
 
     if not COLLAGE_BACKGROUND_FOLDER.is_dir():
         raise FileNotFoundError(
             f"Collage background folder not found: {COLLAGE_BACKGROUND_FOLDER}"
         )
 
-    backgrounds = [
-        path
-        for path in COLLAGE_BACKGROUND_FOLDER.iterdir()
-        if path.is_file()
-        and path.suffix.lower() in _COLLAGE_BACKGROUND_EXTENSIONS
-    ]
+    backgrounds = sorted(
+        (
+            path
+            for path in COLLAGE_BACKGROUND_FOLDER.iterdir()
+            if path.is_file()
+            and path.suffix.lower() in _COLLAGE_BACKGROUND_EXTENSIONS
+        ),
+        key=lambda path: path.name.lower(),
+    )
     if not backgrounds:
         raise FileNotFoundError(
             "No supported collage background images found in "
             f"{COLLAGE_BACKGROUND_FOLDER}"
         )
 
-    return random.choice(backgrounds)
+    background_index = _backdrop_indices.get(COLLAGE_BACKGROUND_FOLDER, 0)
+    background_path = backgrounds[background_index % len(backgrounds)]
+    _backdrop_indices[COLLAGE_BACKGROUND_FOLDER] = background_index + 1
+
+    return background_path
 
 
 def main_foreground_for_backdrop(backdrop_path: Path) -> Path | None:
@@ -295,7 +301,7 @@ def _create_capture_output(
         first = first_image.convert("RGB")
     photo_height = first.height
     collage_size = (photo_height * 3 // 2, photo_height)
-    background_path = _random_collage_background_path()
+    background_path = _next_collage_background_path()
     main_foreground_path = main_foreground_for_backdrop(background_path)
     with Image.open(background_path) as background_image:
         collage = ImageOps.fit(

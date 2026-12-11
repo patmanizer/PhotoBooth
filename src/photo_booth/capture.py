@@ -182,6 +182,18 @@ def _apply_main_foreground(image, foreground_path):
     return Image.alpha_composite(image.convert("RGBA"), foreground)
 
 
+def _save_output_jpeg(image, output_path: Path) -> None:
+    """Save a finished output photo as a high-quality JPEG."""
+
+    image.convert("RGB").save(
+        output_path,
+        format="JPEG",
+        quality=95,
+        subsampling=0,
+        optimize=True,
+    )
+
+
 def _get_background_removal_session():
     """Create the configured background removal session only when first needed."""
 
@@ -289,7 +301,7 @@ def _create_capture_output(
     log("Final photo file creation started.")
     OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
     output_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    output_path = OUTPUT_FOLDER / f"{output_timestamp}_photo.png"
+    output_path = OUTPUT_FOLDER / f"{output_timestamp}_photo.jpg"
 
     if len(captures) == 1:
         # Apply the main foreground once over the complete single-photo output.
@@ -298,7 +310,7 @@ def _create_capture_output(
                 source.convert("RGBA"),
                 main_foreground_path,
             )
-            final_image.save(output_path, compress_level=3)
+            _save_output_jpeg(final_image, output_path)
         output_duration = time.monotonic() - output_started_at
         log(f"Final photo file creation finished in {output_duration:.2f} seconds.")
         return output_path
@@ -407,9 +419,9 @@ def _create_capture_output(
         collage.paste(rotated_photo, position, rotated_photo)
 
     # Apply the main foreground across the completed collage, not per photo.
-    _apply_main_foreground(collage, main_foreground_path).save(
+    _save_output_jpeg(
+        _apply_main_foreground(collage, main_foreground_path),
         output_path,
-        compress_level=3,
     )
     output_duration = time.monotonic() - output_started_at
     log(f"Final photo file creation finished in {output_duration:.2f} seconds.")

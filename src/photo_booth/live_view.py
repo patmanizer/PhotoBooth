@@ -569,6 +569,11 @@ def stream_live_view():
                 time.sleep(0.2)
 
                 foreground_path = foreground_cycler.current_path
+                if capture_sequence_count > 1:
+                    if foreground_path is None:
+                        log("No individual foreground selected: none are available.")
+                    else:
+                        log(f"Selected individual foreground: {foreground_path}")
                 # Hold downloaded image data until the final shot is captured.
                 captured_photo = capture_photo(
                     camera,

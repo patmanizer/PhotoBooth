@@ -122,6 +122,7 @@ def next_backdrop_path(backdrop_folder: Path) -> Path:
     backdrop_index = _backdrop_indices.get(backdrop_folder, 0)
     backdrop_path = backdrops[backdrop_index % len(backdrops)]
     _backdrop_indices[backdrop_folder] = backdrop_index + 1
+    log(f"Selected {backdrop_folder.name} backdrop: {backdrop_path}")
 
     return backdrop_path
 
@@ -152,6 +153,7 @@ def _next_collage_background_path():
     background_index = _backdrop_indices.get(COLLAGE_BACKGROUND_FOLDER, 0)
     background_path = backgrounds[background_index % len(backgrounds)]
     _backdrop_indices[COLLAGE_BACKGROUND_FOLDER] = background_index + 1
+    log(f"Selected collage background: {background_path}")
 
     return background_path
 
@@ -160,7 +162,12 @@ def main_foreground_for_backdrop(backdrop_path: Path) -> Path | None:
     """Return the matching PNG foreground for a backdrop, if available."""
 
     foreground_path = MAIN_FOREGROUND_FOLDER / f"{backdrop_path.stem}.png"
-    return foreground_path if foreground_path.is_file() else None
+    if foreground_path.is_file():
+        log(f"Selected main foreground: {foreground_path}")
+        return foreground_path
+
+    log(f"No matching main foreground found for backdrop: {backdrop_path}")
+    return None
 
 
 def _apply_main_foreground(image, foreground_path):

@@ -201,6 +201,7 @@ def _process_captured_image(
     backdrop_folder,
     crop_to_portrait,
     apply_individual_foreground,
+    backdrop_path: Path | None = None,
 ):
     """Remove the background and composite subject and foreground."""
 
@@ -235,7 +236,8 @@ def _process_captured_image(
         removal_duration = time.monotonic() - removal_started_at
         log(f"Background removal inference finished in {inference_duration:.2f} seconds.")
         log(f"Background removal finished in {removal_duration:.2f} seconds.")
-        backdrop_path = _next_backdrop_path(backdrop_folder)
+        if backdrop_path is None:
+            backdrop_path = _next_backdrop_path(backdrop_folder)
     else:
         image_without_background = image_data_for_processing
 
@@ -465,6 +467,26 @@ def process_captured_photos(
 
     processed_images: list[Path] = []
     processing_errors: list[Exception] = []
+    shared_backdrop_path: Path | None = None
+    if (
+        VIRTUAL_BACKDROP_ENABLED
+        and len(captured_photos) > 1
+        and all(photo.crop_to_portrait for photo in captured_photos)
+        and all(
+            photo.backdrop_folder == captured_photos[0].backdrop_folder
+            for photo in captured_photos
+        )
+    ):
+        try:
+            shared_backdrop_path = _next_backdrop_path(
+                captured_photos[0].backdrop_folder
+            )
+        except Exception as exc:
+            log(f"Image processing error: {exc}")
+            raise RuntimeError(
+                f"Failed to process {len(captured_photos)} captured photo(s)"
+            ) from exc
+
     for captured_photo in captured_photos:
         try:
             output_path = _process_captured_image(
@@ -474,6 +496,7 @@ def process_captured_photos(
                 captured_photo.backdrop_folder,
                 captured_photo.crop_to_portrait,
                 captured_photo.apply_individual_foreground,
+                shared_backdrop_path,
             )
         except Exception as exc:
             log(f"Image processing error: {exc}")

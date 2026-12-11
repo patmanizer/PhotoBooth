@@ -13,6 +13,7 @@ import qrcode
 
 from .capture import (
     capture_photo,
+    next_backdrop_path,
     next_main_foreground_path,
     process_captured_photos,
     save_capture_output,
@@ -201,6 +202,7 @@ def stream_live_view():
         # so every preview frame in a portrait burst stays portrait-cropped.
         capture_sequence_count = None
         capture_main_foreground_path = None
+        capture_backdrop_path = None
         capture_prompt = None
         countdown_started_at = None
         processing_futures = []
@@ -506,6 +508,12 @@ def stream_live_view():
                 pending_capture_count = gesture_capture_count or 1
                 capture_sequence_count = pending_capture_count
                 capture_main_foreground_path = next_main_foreground_path()
+                capture_backdrop_path = (
+                    next_backdrop_path(PORTRAIT_BACKDROP_FOLDER)
+                    if VIRTUAL_BACKDROP_ENABLED
+                    and capture_sequence_count in (2, 3)
+                    else None
+                )
                 capture_prompt = random.choice(PHOTO_PROMPTS)
                 countdown_started_at = None
 
@@ -563,6 +571,7 @@ def stream_live_view():
                     ),
                     crop_to_portrait=capture_sequence_count in (2, 3),
                     apply_individual_foreground=capture_sequence_count > 1,
+                    backdrop_path=capture_backdrop_path,
                 )
                 if captured_photo is not None:
                     processing_futures.append(
@@ -594,6 +603,7 @@ def stream_live_view():
                     processing_futures = []
                     capture_sequence_count = None
                     capture_main_foreground_path = None
+                    capture_backdrop_path = None
                     pending_capture_count = None
 
     except Exception as exc:

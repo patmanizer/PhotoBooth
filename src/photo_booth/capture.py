@@ -96,9 +96,10 @@ class CapturedPhoto:
     backdrop_folder: Path
     crop_to_portrait: bool
     apply_individual_foreground: bool
+    backdrop_path: Path | None = None
 
 
-def _next_backdrop_path(backdrop_folder: Path):
+def next_backdrop_path(backdrop_folder: Path) -> Path:
     """Return the next supported backdrop in alphabetical cycle order."""
 
     if not backdrop_folder.is_dir():
@@ -237,7 +238,7 @@ def _process_captured_image(
         log(f"Background removal inference finished in {inference_duration:.2f} seconds.")
         log(f"Background removal finished in {removal_duration:.2f} seconds.")
         if backdrop_path is None:
-            backdrop_path = _next_backdrop_path(backdrop_folder)
+            backdrop_path = next_backdrop_path(backdrop_folder)
     else:
         image_without_background = image_data_for_processing
 
@@ -467,7 +468,7 @@ def process_captured_photos(
 
     processed_images: list[Path] = []
     processing_errors: list[Exception] = []
-    shared_backdrop_path: Path | None = None
+    shared_backdrop_path = None
     if (
         VIRTUAL_BACKDROP_ENABLED
         and len(captured_photos) > 1
@@ -476,16 +477,11 @@ def process_captured_photos(
             photo.backdrop_folder == captured_photos[0].backdrop_folder
             for photo in captured_photos
         )
+        and all(photo.backdrop_path is None for photo in captured_photos)
     ):
-        try:
-            shared_backdrop_path = _next_backdrop_path(
-                captured_photos[0].backdrop_folder
-            )
-        except Exception as exc:
-            log(f"Image processing error: {exc}")
-            raise RuntimeError(
-                f"Failed to process {len(captured_photos)} captured photo(s)"
-            ) from exc
+        shared_backdrop_path = next_backdrop_path(
+            captured_photos[0].backdrop_folder
+        )
 
     for captured_photo in captured_photos:
         try:
@@ -496,7 +492,7 @@ def process_captured_photos(
                 captured_photo.backdrop_folder,
                 captured_photo.crop_to_portrait,
                 captured_photo.apply_individual_foreground,
-                shared_backdrop_path,
+                captured_photo.backdrop_path or shared_backdrop_path,
             )
         except Exception as exc:
             log(f"Image processing error: {exc}")
@@ -519,6 +515,7 @@ def capture_photo(
     backdrop_folder,
     crop_to_portrait=False,
     apply_individual_foreground=True,
+    backdrop_path: Path | None = None,
 ) -> CapturedPhoto | None:
     """Capture and download a photo without starting post-processing."""
 
@@ -604,6 +601,7 @@ def capture_photo(
             backdrop_folder,
             crop_to_portrait,
             apply_individual_foreground,
+            backdrop_path,
         )
 
     except gp.GPhoto2Error as exc:

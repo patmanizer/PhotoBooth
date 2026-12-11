@@ -13,8 +13,8 @@ import qrcode
 
 from .capture import (
     capture_photo,
+    main_foreground_for_backdrop,
     next_backdrop_path,
-    next_main_foreground_path,
     process_captured_photos,
     save_capture_output,
 )
@@ -507,11 +507,20 @@ def stream_live_view():
                 # Freeze the burst size and select its first prompt.
                 pending_capture_count = gesture_capture_count or 1
                 capture_sequence_count = pending_capture_count
-                capture_main_foreground_path = next_main_foreground_path()
-                capture_backdrop_path = (
-                    next_backdrop_path(PORTRAIT_BACKDROP_FOLDER)
-                    if VIRTUAL_BACKDROP_ENABLED
-                    and capture_sequence_count in (2, 3)
+                capture_backdrop_path = None
+                if VIRTUAL_BACKDROP_ENABLED:
+                    if capture_sequence_count == 1:
+                        capture_backdrop_path = next_backdrop_path(
+                            LANDSCAPE_BACKDROP_FOLDER
+                        )
+                    elif capture_sequence_count in (2, 3):
+                        capture_backdrop_path = next_backdrop_path(
+                            PORTRAIT_BACKDROP_FOLDER
+                        )
+                capture_main_foreground_path = (
+                    main_foreground_for_backdrop(capture_backdrop_path)
+                    if capture_sequence_count == 1
+                    and capture_backdrop_path is not None
                     else None
                 )
                 capture_prompt = random.choice(PHOTO_PROMPTS)

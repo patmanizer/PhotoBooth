@@ -58,7 +58,6 @@ _COLLAGE_BACKGROUND_EXTENSIONS = {
     ".tiff",
 }
 _backdrop_indices: dict[Path, int] = {}
-_main_foreground_index = 0
 
 # Dropbox uploads run independently so the permanent QR URL can be shown
 # as soon as the final image has been saved and registered with Cloudflare.
@@ -151,30 +150,11 @@ def _random_collage_background_path():
     return random.choice(backgrounds)
 
 
-def next_main_foreground_path() -> Path | None:
-    """Return the next main foreground, or None when none are configured."""
+def main_foreground_for_backdrop(backdrop_path: Path) -> Path | None:
+    """Return the matching PNG foreground for a backdrop, if available."""
 
-    global _main_foreground_index
-
-    if not MAIN_FOREGROUND_FOLDER.is_dir():
-        return None
-
-    foregrounds = sorted(
-        (
-            path
-            for path in MAIN_FOREGROUND_FOLDER.iterdir()
-            if path.is_file()
-            and path.suffix.lower() in _BACKDROP_EXTENSIONS
-        ),
-        key=lambda path: path.name.lower(),
-    )
-    if not foregrounds:
-        return None
-
-    foreground_path = foregrounds[_main_foreground_index % len(foregrounds)]
-    _main_foreground_index += 1
-
-    return foreground_path
+    foreground_path = MAIN_FOREGROUND_FOLDER / f"{backdrop_path.stem}.png"
+    return foreground_path if foreground_path.is_file() else None
 
 
 def _apply_main_foreground(image, foreground_path):
@@ -316,6 +296,7 @@ def _create_capture_output(
     photo_height = first.height
     collage_size = (photo_height * 3 // 2, photo_height)
     background_path = _random_collage_background_path()
+    main_foreground_path = main_foreground_for_backdrop(background_path)
     with Image.open(background_path) as background_image:
         collage = ImageOps.fit(
             background_image.convert("RGB"),

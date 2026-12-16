@@ -50,7 +50,7 @@ CAMERA_METERING_MODE = "Center Weighted Average"
 
 # Gesture settings
 GESTURE_HOLD_TIME = 2.0
-GESTURE_ZONE_X = (0.055, 0.135)
+GESTURE_ZONE_X = (0.095, 0.175)
 GESTURE_ZONE_Y = (0.399, 0.601)
 
 # Capture countdown settings

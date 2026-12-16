@@ -20,6 +20,7 @@ from .capture import (
     save_capture_output,
 )
 from .background_removal import get_background_removal_session
+from .camera import get_camera_model
 from .config import (
     COUNTDOWN_SECONDS,
     DROPBOX_QR_DISPLAY_SECONDS,
@@ -200,7 +201,7 @@ def stream_live_view():
         camera.init()
         initialized = True
 
-        log("Nikon D7000 initialized.")
+        log(f"{get_camera_model(camera)} initialized.")
 
         # --------------------------------------------------
         # Initialize MediaPipe.

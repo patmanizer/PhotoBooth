@@ -34,6 +34,7 @@ from .drawing import (
     _draw_centered_text,
     draw_capture_countdown,
     draw_gesture_zone,
+    draw_hand,
     draw_gesture_progress,
     draw_processing_message,
     draw_steady_message,
@@ -357,6 +358,8 @@ def stream_live_view():
                         eligible_handedness,
                     )
                     draw_gesture_zone(display_frame)
+                    for detected_hand in results.hand_landmarks:
+                        draw_hand(display_frame, detected_hand)
                     if hand_landmarks is not None:
 
                         detected_finger_count = get_raised_finger_count(

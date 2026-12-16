@@ -15,31 +15,6 @@ from .config import (
 )
 
 
-HAND_CONNECTIONS = (
-    (0, 1),
-    (1, 2),
-    (2, 3),
-    (3, 4),
-    (0, 5),
-    (5, 6),
-    (6, 7),
-    (7, 8),
-    (5, 9),
-    (9, 10),
-    (10, 11),
-    (11, 12),
-    (9, 13),
-    (13, 14),
-    (14, 15),
-    (15, 16),
-    (13, 17),
-    (17, 18),
-    (18, 19),
-    (19, 20),
-    (0, 17),
-)
-
-
 def _draw_centered_text(
     frame,
     text,
@@ -87,34 +62,10 @@ def crop_frame_to_portrait(frame):
 
 
 def draw_hand(frame, hand_landmarks):
-    """Draw hand connections and landmark points."""
+    """Draw OpenCV landmark points for a detected hand."""
 
     height, width, _ = frame.shape
 
-    # Draw connections.
-    for start_index, end_index in HAND_CONNECTIONS:
-        start = hand_landmarks[start_index]
-        end = hand_landmarks[end_index]
-
-        start_point = (
-            int(start.x * width),
-            int(start.y * height),
-        )
-
-        end_point = (
-            int(end.x * width),
-            int(end.y * height),
-        )
-
-        cv2.line(
-            frame,
-            start_point,
-            end_point,
-            (0, 255, 0),
-            2,
-        )
-
-    # Draw landmarks.
     for landmark in hand_landmarks:
         point = (
             int(landmark.x * width),

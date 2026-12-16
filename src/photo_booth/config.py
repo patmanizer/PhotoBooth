@@ -42,11 +42,25 @@ HAND_DRAWING_PATH = Path(
 ).expanduser().resolve()
 
 # Camera settings
-CAMERA_ISO = "200"
-CAMERA_APERTURE = "f/5.6"
-CAMERA_SHUTTER_SPEED = "0.0062s"
-CAMERA_FLASH_MODE = "iTTL"
-CAMERA_METERING_MODE = "Center Weighted Average"
+
+CAMERA_PROFILES = {
+    "D7000": {
+        "iso": "200",
+        "aperture": "f/5.6",
+        "shutter_speed": "0.0062s",
+        "metering_mode": "Center Weighted Average",
+        "flash_mode": "iTTL",
+        "exposure_program": None,
+    },
+    "Z50": {
+        "iso": "200",
+        "aperture": "f/5.6",
+        "shutter_speed": "0.0062s",
+        "metering_mode": "Center Weighted Average",
+        "flash_mode": "iTTL",
+        "exposure_program": "M",
+    },
+}
 
 # Gesture settings
 GESTURE_HOLD_TIME = 2.0

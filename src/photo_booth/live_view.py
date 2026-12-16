@@ -47,10 +47,7 @@ from .foregrounds import (
     load_foreground,
     overlay_foreground,
 )
-from .gestures import (
-    HandSelector,
-    get_raised_finger_count,
-)
+from .gestures import get_raised_finger_count
 from .hand_detector import create_hand_detector
 from .logging_utils import log
 
@@ -220,8 +217,6 @@ def stream_live_view():
         gesture_start = None
         gesture_finger_count = None
         gesture_capture_count = None
-        hand_selector = HandSelector()
-
         live_view_active = True
         frame_timestamp_ms = 0
         pending_capture_count = None
@@ -376,9 +371,10 @@ def stream_live_view():
                     # ------------------------------------------
                     # Process detected hand.
                     # ------------------------------------------
-                    hand_landmarks = hand_selector.select(
-                        results.hand_landmarks,
-                        results.handedness,
+                    hand_landmarks = (
+                        results.hand_landmarks[0]
+                        if results.hand_landmarks
+                        else None
                     )
                     draw_gesture_zone(display_frame)
                     if hand_landmarks is not None:

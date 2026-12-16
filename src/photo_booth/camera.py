@@ -1,37 +1,48 @@
-"""Nikon D7000 camera configuration and autofocus."""
+"""Nikon camera profiles, configuration, and autofocus."""
 
+import re
 import time
 
 import gphoto2 as gp
 
-from .config import (
-    CAMERA_APERTURE,
-    CAMERA_FLASH_MODE,
-    CAMERA_ISO,
-    CAMERA_METERING_MODE,
-    CAMERA_SHUTTER_SPEED,
-)
+from .config import CAMERA_PROFILES
 from .logging_utils import log
 
 
+def get_camera_model(camera):
+    """Return the connected camera model reported by libgphoto2."""
+
+    return camera.get_abilities().model
+
+
+def _camera_profile(camera):
+    model = re.sub(r"[^a-z0-9]", "", get_camera_model(camera).lower())
+    for profile_name, profile in CAMERA_PROFILES.items():
+        if profile_name.lower() in model:
+            return profile_name, profile
+    log("No camera profile matched; using D7000 settings.")
+    return "D7000", CAMERA_PROFILES["D7000"]
+
+
 def configure_camera(camera):
-    """Configure the Nikon D7000 for photo booth photography."""
+    """Configure the connected Nikon using its model-specific profile."""
 
     try:
-        log("Configuring camera...")
+        profile_name, profile = _camera_profile(camera)
+        log(f"Configuring camera with {profile_name} profile...")
         context = gp.Context()
 
         # --------------------------------------------------
         # ISO
         # --------------------------------------------------
-        log(f"Setting ISO to {CAMERA_ISO}")
+        log(f"Setting ISO to {profile['iso']}")
 
         try:
             config = camera.get_config(context)
             settings = config.get_child_by_name("imgsettings")
             iso_widget = settings.get_child_by_name("iso")
 
-            iso_widget.set_value(CAMERA_ISO)
+            iso_widget.set_value(profile["iso"])
             camera.set_config(config, context)
 
             time.sleep(0.3)
@@ -46,6 +57,27 @@ def configure_camera(camera):
         except gp.GPhoto2Error as exc:
             log(f"Could not set ISO: {exc}")
 
+        if profile["exposure_program"] is not None:
+            config = camera.get_config(context)
+            settings = config.get_child_by_name("capturesettings")
+            widget = settings.get_child_by_name("expprogram")
+            value = profile["exposure_program"]
+            try:
+                choices = widget.get_choices()
+                value = next(
+                    (
+                        choice
+                        for choice in choices
+                        if choice.lower() in ("m", "manual")
+                    ),
+                    value,
+                )
+            except (AttributeError, gp.GPhoto2Error):
+                pass
+            log(f"Setting Exposure Mode to {value}")
+            widget.set_value(value)
+            camera.set_config(config, context)
+
         # --------------------------------------------------
         # Aperture
         # --------------------------------------------------
@@ -53,9 +85,9 @@ def configure_camera(camera):
         settings = config.get_child_by_name("capturesettings")
         widget = settings.get_child_by_name("f-number")
 
-        log(f"Setting F-Number to {CAMERA_APERTURE}")
+        log(f"Setting F-Number to {profile['aperture']}")
 
-        widget.set_value(CAMERA_APERTURE)
+        widget.set_value(profile["aperture"])
         camera.set_config(config, context)
 
         # --------------------------------------------------
@@ -65,9 +97,9 @@ def configure_camera(camera):
         settings = config.get_child_by_name("capturesettings")
         widget = settings.get_child_by_name("shutterspeed")
 
-        log(f"Setting Shutter Speed to {CAMERA_SHUTTER_SPEED}")
+        log(f"Setting Shutter Speed to {profile['shutter_speed']}")
 
-        widget.set_value(CAMERA_SHUTTER_SPEED)
+        widget.set_value(profile["shutter_speed"])
         camera.set_config(config, context)
 
         # --------------------------------------------------
@@ -77,9 +109,23 @@ def configure_camera(camera):
         settings = config.get_child_by_name("capturesettings")
         widget = settings.get_child_by_name("exposuremetermode")
 
-        log(f"Setting Metering Mode to {CAMERA_METERING_MODE}")
+        metering_mode = profile["metering_mode"]
+        if profile_name == "Z50":
+            try:
+                choices = widget.get_choices()
+                metering_mode = next(
+                    (
+                        choice for choice in choices
+                        if "center" in choice.lower()
+                        and "weight" in choice.lower()
+                    ),
+                    metering_mode,
+                )
+            except (AttributeError, gp.GPhoto2Error):
+                pass
+        log(f"Setting Metering Mode to {metering_mode}")
 
-        widget.set_value(CAMERA_METERING_MODE)
+        widget.set_value(metering_mode)
         camera.set_config(config, context)
 
         # --------------------------------------------------
@@ -89,9 +135,9 @@ def configure_camera(camera):
         settings = config.get_child_by_name("capturesettings")
         widget = settings.get_child_by_name("nikonflashmode")
 
-        log(f"Nikon Flash Mode set to {CAMERA_FLASH_MODE}")
+        log(f"Nikon Flash Mode set to {profile['flash_mode']}")
 
-        widget.set_value(CAMERA_FLASH_MODE)
+        widget.set_value(profile["flash_mode"])
         camera.set_config(config, context)
 
         # --------------------------------------------------
@@ -124,7 +170,7 @@ def configure_camera(camera):
 
 
 def autofocus(camera, context):
-    """Trigger autofocus on the Nikon D7000."""
+    """Trigger autofocus on the connected Nikon camera."""
 
     try:
         log("Reading autofocus control...")

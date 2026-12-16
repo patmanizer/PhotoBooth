@@ -162,17 +162,55 @@ def draw_gesture_zone(frame):
         ],
         dtype=np.float32,
     )
+    hand_shape[:, 0] = 1.0 - hand_shape[:, 0]
+    supersampling = 4
     points = np.column_stack(
         (
-            left + hand_shape[:, 0] * zone_width,
-            top + hand_shape[:, 1] * zone_height,
+            hand_shape[:, 0] * zone_width * supersampling,
+            hand_shape[:, 1] * zone_height * supersampling,
         )
     ).astype(np.int32)
 
-    overlay = frame.copy()
-    cv2.fillPoly(overlay, [points], (180, 220, 100), cv2.LINE_AA)
-    cv2.addWeighted(overlay, 0.22, frame, 0.78, 0, frame)
-    cv2.polylines(frame, [points], True, (210, 245, 170), 2, cv2.LINE_AA)
+    high_res_size = (
+        zone_width * supersampling,
+        zone_height * supersampling,
+    )
+    fill_mask = np.zeros(
+        (high_res_size[1], high_res_size[0]),
+        dtype=np.uint8,
+    )
+    outline_mask = np.zeros_like(fill_mask)
+    cv2.fillPoly(fill_mask, [points], 255, cv2.LINE_AA)
+    cv2.polylines(
+        outline_mask,
+        [points],
+        True,
+        255,
+        supersampling,
+        cv2.LINE_AA,
+    )
+    fill_mask = cv2.resize(
+        fill_mask,
+        (zone_width, zone_height),
+        interpolation=cv2.INTER_AREA,
+    )[:, :, np.newaxis]
+    outline_mask = cv2.resize(
+        outline_mask,
+        (zone_width, zone_height),
+        interpolation=cv2.INTER_AREA,
+    )[:, :, np.newaxis]
+
+    region = frame[top:bottom, left:right]
+    fill_alpha = fill_mask.astype(np.float32) * (0.14 / 255)
+    outline_alpha = outline_mask.astype(np.float32) * (0.55 / 255)
+    fill_color = np.array((180, 220, 100), dtype=np.float32)
+    outline_color = np.array((210, 245, 170), dtype=np.float32)
+    region[:] = (
+        region * (1 - fill_alpha) + fill_color * fill_alpha
+    ).astype(np.uint8)
+    region[:] = (
+        region * (1 - outline_alpha) + outline_color * outline_alpha
+    ).astype(np.uint8)
 
 
 def draw_gesture_progress(

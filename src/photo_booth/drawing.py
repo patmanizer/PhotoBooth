@@ -62,7 +62,7 @@ def crop_frame_to_portrait(frame):
 
 
 def draw_gesture_zone(frame):
-    """Draw the configured translucent hand guide and detection boundary."""
+    """Draw a dimmed detection area behind the translucent hand guide."""
 
     height, width = frame.shape[:2]
     left = int(width * GESTURE_ZONE_X[0])
@@ -71,6 +71,9 @@ def draw_gesture_zone(frame):
     bottom = int(height * GESTURE_ZONE_Y[1])
     zone_width = right - left
     zone_height = bottom - top
+    zone = frame[top:bottom, left:right]
+    zone[:] = (zone * 0.8).astype(np.uint8)
+
     hand = cv2.flip(_load_hand_drawing(str(HAND_DRAWING_PATH)), 1)
     hand_height, hand_width = hand.shape[:2]
     scale = min(
@@ -96,14 +99,6 @@ def draw_gesture_zone(frame):
     region[:] = (
         region * (1 - alpha) + hand[:, :, :3] * alpha
     ).astype(np.uint8)
-    cv2.rectangle(
-        frame,
-        (left, top),
-        (right - 1, bottom - 1),
-        (210, 245, 170),
-        1,
-        cv2.LINE_AA,
-    )
 
 
 @lru_cache(maxsize=4)

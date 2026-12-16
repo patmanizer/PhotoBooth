@@ -61,26 +61,6 @@ def crop_frame_to_portrait(frame):
     return frame[top:top + cropped_height, :]
 
 
-def draw_hand(frame, hand_landmarks):
-    """Draw OpenCV landmark points for a detected hand."""
-
-    height, width, _ = frame.shape
-
-    for landmark in hand_landmarks:
-        point = (
-            int(landmark.x * width),
-            int(landmark.y * height),
-        )
-
-        cv2.circle(
-            frame,
-            point,
-            4,
-            (0, 255, 0),
-            -1,
-        )
-
-
 def draw_gesture_zone(frame):
     """Draw the configured translucent hand guide and detection boundary."""
 

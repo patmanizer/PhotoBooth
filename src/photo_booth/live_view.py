@@ -49,7 +49,6 @@ from .foregrounds import (
 )
 from .gestures import (
     HandSelector,
-    filter_hands_to_gesture_zone,
     get_raised_finger_count,
 )
 from .hand_detector import create_hand_detector
@@ -348,6 +347,7 @@ def stream_live_view():
                 # ------------------------------------------
                 detected_finger_count = None
                 hand_landmarks = None
+                display_hand_landmarks = None
                 if pending_capture_count is None:
                     detection_roi = (
                         int(frame.shape[1] * GESTURE_ZONE_X[0]),
@@ -372,27 +372,23 @@ def stream_live_view():
                         mp_image,
                         frame_timestamp_ms,
                     )
-                    detected_hands = _map_hand_landmarks_to_frame(
-                        results.hand_landmarks,
-                        frame.shape,
-                        detection_roi,
-                    )
 
                     # ------------------------------------------
                     # Process detected hand.
                     # ------------------------------------------
-                    eligible_hands, eligible_handedness = (
-                        filter_hands_to_gesture_zone(
-                            detected_hands,
-                            results.handedness,
-                        )
-                    )
                     hand_landmarks = hand_selector.select(
-                        eligible_hands,
-                        eligible_handedness,
+                        results.hand_landmarks,
+                        results.handedness,
                     )
                     draw_gesture_zone(display_frame)
                     if hand_landmarks is not None:
+                        display_hand_landmarks = (
+                            _map_hand_landmarks_to_frame(
+                                [hand_landmarks],
+                                frame.shape,
+                                detection_roi,
+                            )[0]
+                        )
 
                         detected_finger_count = get_raised_finger_count(
                             hand_landmarks
@@ -400,7 +396,7 @@ def stream_live_view():
 
                         draw_gesture_progress(
                             display_frame,
-                            hand_landmarks,
+                            display_hand_landmarks,
                             0.0,
                             detected_finger_count,
                         )
@@ -428,7 +424,7 @@ def stream_live_view():
                     if hand_landmarks is not None:
                         draw_gesture_progress(
                             display_frame,
-                            hand_landmarks,
+                            display_hand_landmarks,
                             progress,
                             detected_finger_count,
                         )

@@ -1,6 +1,36 @@
 """Hand gesture recognition."""
 
-from .config import HAND_SELECTION_GRACE_FRAMES
+from .config import (
+    GESTURE_ZONE_X,
+    GESTURE_ZONE_Y,
+    HAND_SELECTION_GRACE_FRAMES,
+)
+
+
+def filter_hands_to_gesture_zone(hand_landmarks, handedness):
+    """Keep only hands whose palm center is inside the gesture zone."""
+
+    zone_landmarks = []
+    zone_handedness = []
+    for index, landmarks in enumerate(hand_landmarks or []):
+        palm_center_x = sum(
+            landmarks[point].x for point in (0, 5, 9, 13, 17)
+        ) / 5
+        palm_center_y = sum(
+            landmarks[point].y for point in (0, 5, 9, 13, 17)
+        ) / 5
+        if (
+            GESTURE_ZONE_X[0] <= palm_center_x <= GESTURE_ZONE_X[1]
+            and GESTURE_ZONE_Y[0] <= palm_center_y <= GESTURE_ZONE_Y[1]
+        ):
+            zone_landmarks.append(landmarks)
+            zone_handedness.append(
+                handedness[index]
+                if handedness and index < len(handedness)
+                else []
+            )
+
+    return zone_landmarks, zone_handedness
 
 
 class HandSelector:

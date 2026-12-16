@@ -33,6 +33,7 @@ from .config import (
 from .drawing import (
     _draw_centered_text,
     draw_capture_countdown,
+    draw_gesture_zone,
     draw_gesture_progress,
     draw_processing_message,
     draw_steady_message,
@@ -43,7 +44,11 @@ from .foregrounds import (
     load_foreground,
     overlay_foreground,
 )
-from .gestures import HandSelector, get_raised_finger_count
+from .gestures import (
+    HandSelector,
+    filter_hands_to_gesture_zone,
+    get_raised_finger_count,
+)
 from .hand_detector import create_hand_detector
 from .logging_utils import log
 
@@ -321,6 +326,7 @@ def stream_live_view():
                 detected_finger_count = None
                 hand_landmarks = None
                 if pending_capture_count is None:
+                    draw_gesture_zone(display_frame)
                     rgb_frame = cv2.cvtColor(
                         frame,
                         cv2.COLOR_BGR2RGB,
@@ -341,9 +347,15 @@ def stream_live_view():
                     # ------------------------------------------
                     # Process detected hand.
                     # ------------------------------------------
+                    eligible_hands, eligible_handedness = (
+                        filter_hands_to_gesture_zone(
+                            results.hand_landmarks,
+                            results.handedness,
+                        )
+                    )
                     hand_landmarks = hand_selector.select(
-                        results.hand_landmarks,
-                        results.handedness,
+                        eligible_hands,
+                        eligible_handedness,
                     )
                     if hand_landmarks is not None:
 

@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .config import FONT_PATH
+from .config import FONT_PATH, GESTURE_ZONE_X, GESTURE_ZONE_Y
 
 
 HAND_CONNECTIONS = (
@@ -122,6 +122,57 @@ def draw_hand(frame, hand_landmarks):
             (0, 255, 0),
             -1,
         )
+
+
+def draw_gesture_zone(frame):
+    """Draw a translucent hand guide in the gesture-trigger area."""
+
+    height, width = frame.shape[:2]
+    left = int(width * GESTURE_ZONE_X[0])
+    right = int(width * GESTURE_ZONE_X[1])
+    top = int(height * GESTURE_ZONE_Y[0])
+    bottom = int(height * GESTURE_ZONE_Y[1])
+    zone_width = right - left
+    zone_height = bottom - top
+    hand_shape = np.array(
+        [
+            (0.38, 0.98),
+            (0.37, 0.77),
+            (0.25, 0.63),
+            (0.10, 0.54),
+            (0.05, 0.43),
+            (0.10, 0.36),
+            (0.18, 0.38),
+            (0.36, 0.50),
+            (0.35, 0.20),
+            (0.37, 0.06),
+            (0.46, 0.04),
+            (0.49, 0.48),
+            (0.51, 0.02),
+            (0.61, 0.02),
+            (0.64, 0.49),
+            (0.67, 0.08),
+            (0.77, 0.10),
+            (0.77, 0.54),
+            (0.81, 0.22),
+            (0.90, 0.25),
+            (0.89, 0.62),
+            (0.77, 0.77),
+            (0.76, 0.98),
+        ],
+        dtype=np.float32,
+    )
+    points = np.column_stack(
+        (
+            left + hand_shape[:, 0] * zone_width,
+            top + hand_shape[:, 1] * zone_height,
+        )
+    ).astype(np.int32)
+
+    overlay = frame.copy()
+    cv2.fillPoly(overlay, [points], (180, 220, 100), cv2.LINE_AA)
+    cv2.addWeighted(overlay, 0.22, frame, 0.78, 0, frame)
+    cv2.polylines(frame, [points], True, (210, 245, 170), 2, cv2.LINE_AA)
 
 
 def draw_gesture_progress(

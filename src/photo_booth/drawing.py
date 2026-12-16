@@ -141,12 +141,26 @@ def draw_gesture_zone(frame):
     zone_width = right - left
     zone_height = bottom - top
     hand = cv2.flip(_load_hand_drawing(str(HAND_DRAWING_PATH)), 1)
+    hand_height, hand_width = hand.shape[:2]
+    scale = min(
+        zone_width / hand_width,
+        zone_height / hand_height,
+    )
+    hand_width = max(1, round(hand_width * scale))
+    hand_height = max(1, round(hand_height * scale))
     hand = cv2.resize(
         hand,
-        (zone_width, zone_height),
-        interpolation=cv2.INTER_AREA,
+        (hand_width, hand_height),
+        interpolation=(
+            cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
+        ),
     )
-    region = frame[top:bottom, left:right]
+    image_left = left + (zone_width - hand_width) // 2
+    image_top = top + (zone_height - hand_height) // 2
+    region = frame[
+        image_top:image_top + hand_height,
+        image_left:image_left + hand_width,
+    ]
     alpha = hand[:, :, 3:4].astype(np.float32) * (0.5 / 255)
     region[:] = (
         region * (1 - alpha) + hand[:, :, :3] * alpha

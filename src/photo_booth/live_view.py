@@ -4,6 +4,7 @@ import math
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import cv2
 import gphoto2 as gp
@@ -23,6 +24,8 @@ from .config import (
     COUNTDOWN_SECONDS,
     DROPBOX_QR_DISPLAY_SECONDS,
     GESTURE_HOLD_TIME,
+    GESTURE_ZONE_X,
+    GESTURE_ZONE_Y,
     LANDSCAPE_BACKDROP_FOLDER,
     PHOTO_PROMPTS,
     PROCESSING_PROMPTS,
@@ -66,6 +69,26 @@ def _upscale_display_frame(frame, interpolation=cv2.INTER_CUBIC):
         fy=_DISPLAY_SCALE,
         interpolation=interpolation,
     )
+
+
+def _map_hand_landmarks_to_frame(hand_landmarks, frame_shape, roi):
+    """Map ROI-normalized hand landmarks into full-frame coordinates."""
+
+    frame_height, frame_width = frame_shape[:2]
+    left, top, right, bottom = roi
+    roi_width = right - left
+    roi_height = bottom - top
+    return [
+        [
+            SimpleNamespace(
+                x=(left + landmark.x * roi_width) / frame_width,
+                y=(top + landmark.y * roi_height) / frame_height,
+                z=landmark.z,
+            )
+            for landmark in detected_hand
+        ]
+        for detected_hand in hand_landmarks
+    ]
 
 
 def _create_dropbox_display_frame(photo_path, shared_url, frame_shape, scale=1):
@@ -327,8 +350,15 @@ def stream_live_view():
                 detected_finger_count = None
                 hand_landmarks = None
                 if pending_capture_count is None:
+                    detection_roi = (
+                        int(frame.shape[1] * GESTURE_ZONE_X[0]),
+                        int(frame.shape[0] * GESTURE_ZONE_Y[0]),
+                        int(frame.shape[1] * GESTURE_ZONE_X[1]),
+                        int(frame.shape[0] * GESTURE_ZONE_Y[1]),
+                    )
+                    left, top, right, bottom = detection_roi
                     rgb_frame = cv2.cvtColor(
-                        frame,
+                        frame[top:bottom, left:right],
                         cv2.COLOR_BGR2RGB,
                     )
 
@@ -343,13 +373,18 @@ def stream_live_view():
                         mp_image,
                         frame_timestamp_ms,
                     )
+                    detected_hands = _map_hand_landmarks_to_frame(
+                        results.hand_landmarks,
+                        frame.shape,
+                        detection_roi,
+                    )
 
                     # ------------------------------------------
                     # Process detected hand.
                     # ------------------------------------------
                     eligible_hands, eligible_handedness = (
                         filter_hands_to_gesture_zone(
-                            results.hand_landmarks,
+                            detected_hands,
                             results.handedness,
                         )
                     )
@@ -358,7 +393,7 @@ def stream_live_view():
                         eligible_handedness,
                     )
                     draw_gesture_zone(display_frame)
-                    for detected_hand in results.hand_landmarks:
+                    for detected_hand in detected_hands:
                         draw_hand(display_frame, detected_hand)
                     if hand_landmarks is not None:
 

@@ -326,7 +326,6 @@ def stream_live_view():
                 detected_finger_count = None
                 hand_landmarks = None
                 if pending_capture_count is None:
-                    draw_gesture_zone(display_frame)
                     rgb_frame = cv2.cvtColor(
                         frame,
                         cv2.COLOR_BGR2RGB,
@@ -357,6 +356,7 @@ def stream_live_view():
                         eligible_hands,
                         eligible_handedness,
                     )
+                    draw_gesture_zone(display_frame)
                     if hand_landmarks is not None:
 
                         detected_finger_count = get_raised_finger_count(

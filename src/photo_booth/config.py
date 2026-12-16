@@ -34,6 +34,12 @@ LANDSCAPE_BACKDROP_FOLDER = PROJECT_ROOT / "resources" / "landscape_backdrop"
 INDIVIDUAL_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "individual_foreground"
 COLLAGE_BACKGROUND_FOLDER = PROJECT_ROOT / "resources" / "collage_background"
 MAIN_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "main_foreground"
+HAND_DRAWING_PATH = Path(
+    os.environ.get(
+        "PHOTOBOOTH_HAND_DRAWING_PATH",
+        str(PROJECT_ROOT / "resources" / "hand_drawing" / "hand.png"),
+    )
+).expanduser().resolve()
 
 # Camera settings
 CAMERA_ISO = "200"

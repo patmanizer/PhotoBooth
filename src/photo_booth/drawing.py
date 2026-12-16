@@ -1,12 +1,18 @@
 """OpenCV drawing utilities."""
 
 import time
+from functools import lru_cache
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .config import FONT_PATH, GESTURE_ZONE_X, GESTURE_ZONE_Y
+from .config import (
+    FONT_PATH,
+    GESTURE_ZONE_X,
+    GESTURE_ZONE_Y,
+    HAND_DRAWING_PATH,
+)
 
 
 HAND_CONNECTIONS = (
@@ -125,7 +131,7 @@ def draw_hand(frame, hand_landmarks):
 
 
 def draw_gesture_zone(frame):
-    """Draw a translucent hand guide in the gesture-trigger area."""
+    """Draw the configured translucent hand guide in the gesture zone."""
 
     height, width = frame.shape[:2]
     left = int(width * GESTURE_ZONE_X[0])
@@ -134,128 +140,33 @@ def draw_gesture_zone(frame):
     bottom = int(height * GESTURE_ZONE_Y[1])
     zone_width = right - left
     zone_height = bottom - top
-    hand_shape = np.array(
-        [
-            # Wrist - left side
-            (0.39, 0.98),
-            (0.39, 0.84),
-
-            # Left palm and thumb
-            (0.34, 0.77),
-            (0.22, 0.65),
-            (0.10, 0.54),
-            (0.06, 0.48),
-            (0.05, 0.43),
-            (0.08, 0.39),
-            (0.13, 0.38),
-            (0.19, 0.42),
-            (0.36, 0.54),
-
-            # Index finger - slightly shorter than middle
-            (0.35, 0.32),
-            (0.34, 0.16),
-            (0.35, 0.10),
-            (0.38, 0.07),
-            (0.43, 0.07),
-            (0.46, 0.10),
-            (0.47, 0.16),
-            (0.49, 0.53),
-
-            # Gap between index and middle
-            (0.51, 0.53),
-
-            # Middle finger - longest
-            (0.51, 0.14),
-            (0.52, 0.07),
-            (0.55, 0.03),
-            (0.60, 0.03),
-            (0.63, 0.07),
-            (0.64, 0.14),
-            (0.65, 0.53),
-
-            # Gap between middle and ring
-            (0.68, 0.53),
-
-            # Ring finger - approximately same length as index
-            (0.68, 0.20),
-            (0.69, 0.13),
-            (0.72, 0.09),
-            (0.76, 0.09),
-            (0.79, 0.12),
-            (0.80, 0.19),
-            (0.79, 0.55),
-
-            # Gap between ring and pinky
-            (0.82, 0.55),
-
-            # Pinky - shortest finger
-            (0.82, 0.34),
-            (0.83, 0.28),
-            (0.86, 0.25),
-            (0.90, 0.26),
-            (0.92, 0.30),
-            (0.92, 0.36),
-            (0.89, 0.60),
-
-            # Right palm
-            (0.86, 0.68),
-            (0.81, 0.74),
-            (0.77, 0.81),
-
-            # Wrist - right side
-            (0.77, 0.98),
-        ],
-        dtype=np.float32,
-    )
-    hand_shape[:, 0] = 1.0 - hand_shape[:, 0]
-    supersampling = 4
-    points = np.column_stack(
-        (
-            hand_shape[:, 0] * zone_width * supersampling,
-            hand_shape[:, 1] * zone_height * supersampling,
-        )
-    ).astype(np.int32)
-
-    high_res_size = (
-        zone_width * supersampling,
-        zone_height * supersampling,
-    )
-    fill_mask = np.zeros(
-        (high_res_size[1], high_res_size[0]),
-        dtype=np.uint8,
-    )
-    outline_mask = np.zeros_like(fill_mask)
-    cv2.fillPoly(fill_mask, [points], 255, cv2.LINE_AA)
-    cv2.polylines(
-        outline_mask,
-        [points],
-        True,
-        255,
-        supersampling,
-        cv2.LINE_AA,
-    )
-    fill_mask = cv2.resize(
-        fill_mask,
+    hand = cv2.flip(_load_hand_drawing(str(HAND_DRAWING_PATH)), 1)
+    hand = cv2.resize(
+        hand,
         (zone_width, zone_height),
         interpolation=cv2.INTER_AREA,
-    )[:, :, np.newaxis]
-    outline_mask = cv2.resize(
-        outline_mask,
-        (zone_width, zone_height),
-        interpolation=cv2.INTER_AREA,
-    )[:, :, np.newaxis]
-
+    )
     region = frame[top:bottom, left:right]
-    fill_alpha = fill_mask.astype(np.float32) * (0.14 / 255)
-    outline_alpha = outline_mask.astype(np.float32) * (0.55 / 255)
-    fill_color = np.array((180, 220, 100), dtype=np.float32)
-    outline_color = np.array((210, 245, 170), dtype=np.float32)
+    alpha = hand[:, :, 3:4].astype(np.float32) * (0.5 / 255)
     region[:] = (
-        region * (1 - fill_alpha) + fill_color * fill_alpha
+        region * (1 - alpha) + hand[:, :, :3] * alpha
     ).astype(np.uint8)
-    region[:] = (
-        region * (1 - outline_alpha) + outline_color * outline_alpha
-    ).astype(np.uint8)
+
+
+@lru_cache(maxsize=4)
+def _load_hand_drawing(path):
+    """Load a hand guide image with transparency preserved."""
+
+    image = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise FileNotFoundError(f"Could not load hand drawing: {path}")
+    if image.ndim != 3 or image.shape[2] not in (3, 4):
+        raise ValueError(
+            f"Hand drawing must be an RGB or RGBA image: {path}"
+        )
+    if image.shape[2] == 3:
+        image = np.dstack((image, np.full(image.shape[:2], 255, np.uint8)))
+    return image
 
 
 def draw_gesture_progress(

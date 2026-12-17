@@ -49,7 +49,7 @@ CAMERA_FLASH_MODE = "iTTL"
 CAMERA_METERING_MODE = "Center Weighted Average"
 
 # Gesture settings
-GESTURE_HOLD_TIME = 2.0
+GESTURE_HOLD_TIME = 1.0
 GESTURE_ZONE_X = (0.095, 0.215)
 GESTURE_ZONE_Y = (0.298, 0.601)
 
@@ -102,7 +102,7 @@ PROCESSING_PROMPTS = (
     "Drumroll, please! Your masterpiece is almost ready!",
 )
 PROMPT_DISPLAY_SECONDS = 2.0
-COUNTDOWN_SECONDS = 5
+COUNTDOWN_SECONDS = 3
 
 # MediaPipe confidence settings
 MAX_HANDS = 2

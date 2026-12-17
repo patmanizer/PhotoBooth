@@ -20,7 +20,7 @@ from .background_removal import (
     get_background_removal_session,
     remove_background,
 )
-from .camera import autofocus, configure_camera, get_camera_model
+from .camera import autofocus, configure_camera
 from .config import (
     CAPTURE_FOLDER,
     CLOUDFLARE_API_SECRET,
@@ -533,7 +533,7 @@ def capture_photo(
         # Reinitialize camera connection.
         # This preserves the existing autofocus workaround.
         # --------------------------------------------------
-        log(f"Reinitializing {get_camera_model(camera)}...")
+        log("Reinitializing Nikon camera...")
 
         camera.exit()
         time.sleep(0.5)

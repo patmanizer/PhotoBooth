@@ -47,24 +47,6 @@ CAMERA_APERTURE = "f/5.6"
 CAMERA_SHUTTER_SPEED = "0.0062s"
 CAMERA_FLASH_MODE = "iTTL"
 CAMERA_METERING_MODE = "Center Weighted Average"
-CAMERA_PROFILES = {
-    "D7000": {
-        "iso": CAMERA_ISO,
-        "aperture": CAMERA_APERTURE,
-        "shutter_speed": CAMERA_SHUTTER_SPEED,
-        "metering_mode": CAMERA_METERING_MODE,
-        "flash_mode": CAMERA_FLASH_MODE,
-        "exposure_program": None,
-    },
-    "Z50": {
-        "iso": CAMERA_ISO,
-        "aperture": CAMERA_APERTURE,
-        "shutter_speed": CAMERA_SHUTTER_SPEED,
-        "metering_mode": CAMERA_METERING_MODE,
-        "flash_mode": CAMERA_FLASH_MODE,
-        "exposure_program": "M",
-    },
-}
 
 # Gesture settings
 GESTURE_HOLD_TIME = 2.0

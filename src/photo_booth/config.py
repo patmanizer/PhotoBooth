@@ -34,6 +34,12 @@ LANDSCAPE_BACKDROP_FOLDER = PROJECT_ROOT / "resources" / "landscape_backdrop"
 INDIVIDUAL_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "individual_foreground"
 COLLAGE_BACKGROUND_FOLDER = PROJECT_ROOT / "resources" / "collage_background"
 MAIN_FOREGROUND_FOLDER = PROJECT_ROOT / "resources" / "main_foreground"
+HAND_DRAWING_PATH = Path(
+    os.environ.get(
+        "PHOTOBOOTH_HAND_DRAWING_PATH",
+        str(PROJECT_ROOT / "resources" / "hand_drawing" / "hand.png"),
+    )
+).expanduser().resolve()
 
 # Camera settings
 CAMERA_ISO = "200"
@@ -44,6 +50,8 @@ CAMERA_METERING_MODE = "Center Weighted Average"
 
 # Gesture settings
 GESTURE_HOLD_TIME = 2.0
+GESTURE_ZONE_X = (0.095, 0.215)
+GESTURE_ZONE_Y = (0.298, 0.601)
 
 # Capture countdown settings
 PHOTO_PROMPTS = (
@@ -98,7 +106,6 @@ COUNTDOWN_SECONDS = 5
 
 # MediaPipe confidence settings
 MAX_HANDS = 2
-HAND_SELECTION_GRACE_FRAMES = 15
 MIN_HAND_DETECTION_CONFIDENCE = 0.6
 MIN_HAND_PRESENCE_CONFIDENCE = 0.6
 MIN_TRACKING_CONFIDENCE = 0.6

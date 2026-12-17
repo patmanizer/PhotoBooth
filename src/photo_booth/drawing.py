@@ -1,36 +1,17 @@
 """OpenCV drawing utilities."""
 
 import time
+from functools import lru_cache
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .config import FONT_PATH
-
-
-HAND_CONNECTIONS = (
-    (0, 1),
-    (1, 2),
-    (2, 3),
-    (3, 4),
-    (0, 5),
-    (5, 6),
-    (6, 7),
-    (7, 8),
-    (5, 9),
-    (9, 10),
-    (10, 11),
-    (11, 12),
-    (9, 13),
-    (13, 14),
-    (14, 15),
-    (15, 16),
-    (13, 17),
-    (17, 18),
-    (18, 19),
-    (19, 20),
-    (0, 17),
+from .config import (
+    FONT_PATH,
+    GESTURE_ZONE_X,
+    GESTURE_ZONE_Y,
+    HAND_DRAWING_PATH,
 )
 
 
@@ -80,48 +61,60 @@ def crop_frame_to_portrait(frame):
     return frame[top:top + cropped_height, :]
 
 
-def draw_hand(frame, hand_landmarks):
-    """Draw hand connections and landmark points."""
+def draw_gesture_zone(frame):
+    """Draw a dimmed detection area behind the translucent hand guide."""
 
-    height, width, _ = frame.shape
+    height, width = frame.shape[:2]
+    left = int(width * GESTURE_ZONE_X[0])
+    right = int(width * GESTURE_ZONE_X[1])
+    top = int(height * GESTURE_ZONE_Y[0])
+    bottom = int(height * GESTURE_ZONE_Y[1])
+    zone_width = right - left
+    zone_height = bottom - top
+    zone = frame[top:bottom, left:right]
+    zone[:] = (zone * 0.8).astype(np.uint8)
 
-    # Draw connections.
-    for start_index, end_index in HAND_CONNECTIONS:
-        start = hand_landmarks[start_index]
-        end = hand_landmarks[end_index]
+    hand = cv2.flip(_load_hand_drawing(str(HAND_DRAWING_PATH)), 1)
+    hand_height, hand_width = hand.shape[:2]
+    scale = min(
+        zone_width / hand_width,
+        zone_height / hand_height,
+    )
+    hand_width = max(1, round(hand_width * scale))
+    hand_height = max(1, round(hand_height * scale))
+    hand = cv2.resize(
+        hand,
+        (hand_width, hand_height),
+        interpolation=(
+            cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
+        ),
+    )
+    image_left = left + (zone_width - hand_width) // 2
+    image_top = top + (zone_height - hand_height) // 2
+    region = frame[
+        image_top:image_top + hand_height,
+        image_left:image_left + hand_width,
+    ]
+    alpha = hand[:, :, 3:4].astype(np.float32) * (0.5 / 255)
+    region[:] = (
+        region * (1 - alpha) + hand[:, :, :3] * alpha
+    ).astype(np.uint8)
 
-        start_point = (
-            int(start.x * width),
-            int(start.y * height),
+
+@lru_cache(maxsize=4)
+def _load_hand_drawing(path):
+    """Load a hand guide image with transparency preserved."""
+
+    image = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise FileNotFoundError(f"Could not load hand drawing: {path}")
+    if image.ndim != 3 or image.shape[2] not in (3, 4):
+        raise ValueError(
+            f"Hand drawing must be an RGB or RGBA image: {path}"
         )
-
-        end_point = (
-            int(end.x * width),
-            int(end.y * height),
-        )
-
-        cv2.line(
-            frame,
-            start_point,
-            end_point,
-            (0, 255, 0),
-            2,
-        )
-
-    # Draw landmarks.
-    for landmark in hand_landmarks:
-        point = (
-            int(landmark.x * width),
-            int(landmark.y * height),
-        )
-
-        cv2.circle(
-            frame,
-            point,
-            4,
-            (0, 255, 0),
-            -1,
-        )
+    if image.shape[2] == 3:
+        image = np.dstack((image, np.full(image.shape[:2], 255, np.uint8)))
+    return image
 
 
 def draw_gesture_progress(

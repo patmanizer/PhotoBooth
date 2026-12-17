@@ -4,6 +4,7 @@ import math
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import cv2
 import gphoto2 as gp
@@ -23,6 +24,8 @@ from .config import (
     COUNTDOWN_SECONDS,
     DROPBOX_QR_DISPLAY_SECONDS,
     GESTURE_HOLD_TIME,
+    GESTURE_ZONE_X,
+    GESTURE_ZONE_Y,
     LANDSCAPE_BACKDROP_FOLDER,
     PHOTO_PROMPTS,
     PROCESSING_PROMPTS,
@@ -33,6 +36,7 @@ from .config import (
 from .drawing import (
     _draw_centered_text,
     draw_capture_countdown,
+    draw_gesture_zone,
     draw_gesture_progress,
     draw_processing_message,
     draw_steady_message,
@@ -43,7 +47,7 @@ from .foregrounds import (
     load_foreground,
     overlay_foreground,
 )
-from .gestures import HandSelector, get_raised_finger_count
+from .gestures import get_raised_finger_count
 from .hand_detector import create_hand_detector
 from .logging_utils import log
 
@@ -60,6 +64,26 @@ def _upscale_display_frame(frame, interpolation=cv2.INTER_CUBIC):
         fy=_DISPLAY_SCALE,
         interpolation=interpolation,
     )
+
+
+def _map_hand_landmarks_to_frame(hand_landmarks, frame_shape, roi):
+    """Map ROI-normalized hand landmarks into full-frame coordinates."""
+
+    frame_height, frame_width = frame_shape[:2]
+    left, top, right, bottom = roi
+    roi_width = right - left
+    roi_height = bottom - top
+    return [
+        [
+            SimpleNamespace(
+                x=(left + landmark.x * roi_width) / frame_width,
+                y=(top + landmark.y * roi_height) / frame_height,
+                z=landmark.z,
+            )
+            for landmark in detected_hand
+        ]
+        for detected_hand in hand_landmarks
+    ]
 
 
 def _create_dropbox_display_frame(photo_path, shared_url, frame_shape, scale=1):
@@ -193,8 +217,6 @@ def stream_live_view():
         gesture_start = None
         gesture_finger_count = None
         gesture_capture_count = None
-        hand_selector = HandSelector()
-
         live_view_active = True
         frame_timestamp_ms = 0
         pending_capture_count = None
@@ -320,9 +342,17 @@ def stream_live_view():
                 # ------------------------------------------
                 detected_finger_count = None
                 hand_landmarks = None
+                display_hand_landmarks = None
                 if pending_capture_count is None:
+                    detection_roi = (
+                        int(frame.shape[1] * GESTURE_ZONE_X[0]),
+                        int(frame.shape[0] * GESTURE_ZONE_Y[0]),
+                        int(frame.shape[1] * GESTURE_ZONE_X[1]),
+                        int(frame.shape[0] * GESTURE_ZONE_Y[1]),
+                    )
+                    left, top, right, bottom = detection_roi
                     rgb_frame = cv2.cvtColor(
-                        frame,
+                        frame[top:bottom, left:right],
                         cv2.COLOR_BGR2RGB,
                     )
 
@@ -341,11 +371,20 @@ def stream_live_view():
                     # ------------------------------------------
                     # Process detected hand.
                     # ------------------------------------------
-                    hand_landmarks = hand_selector.select(
-                        results.hand_landmarks,
-                        results.handedness,
+                    hand_landmarks = (
+                        results.hand_landmarks[0]
+                        if results.hand_landmarks
+                        else None
                     )
+                    draw_gesture_zone(display_frame)
                     if hand_landmarks is not None:
+                        display_hand_landmarks = (
+                            _map_hand_landmarks_to_frame(
+                                [hand_landmarks],
+                                frame.shape,
+                                detection_roi,
+                            )[0]
+                        )
 
                         detected_finger_count = get_raised_finger_count(
                             hand_landmarks
@@ -353,7 +392,7 @@ def stream_live_view():
 
                         draw_gesture_progress(
                             display_frame,
-                            hand_landmarks,
+                            display_hand_landmarks,
                             0.0,
                             detected_finger_count,
                         )
@@ -381,7 +420,7 @@ def stream_live_view():
                     if hand_landmarks is not None:
                         draw_gesture_progress(
                             display_frame,
-                            hand_landmarks,
+                            display_hand_landmarks,
                             progress,
                             detected_finger_count,
                         )

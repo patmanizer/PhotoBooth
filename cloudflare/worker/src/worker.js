@@ -29,6 +29,7 @@ export default {
         await env.PHOTOS.put(id, JSON.stringify({
           status: "uploading",
           dropbox_url: null,
+          accessed: false,
           created_at: new Date().toISOString()
         }), {
           expirationTtl: 2592000
@@ -86,7 +87,11 @@ export default {
 
       if (!photo) return json({ error: "Not found" }, 404);
 
-      return json(photo);
+      const accessed = await env.PHOTOS.get(`${id}:accessed`);
+      return json({
+        ...photo,
+        accessed: photo.accessed === true || accessed === "true"
+      });
     }
 
     // Permanent QR code landing URL
@@ -101,6 +106,19 @@ export default {
 
       if (!photo) {
         return new Response("Photo not found", { status: 404 });
+      }
+
+      if (request.method === "GET") {
+        try {
+          const accessed = await env.PHOTOS.get(`${id}:accessed`);
+          if (accessed !== "true") {
+            await env.PHOTOS.put(`${id}:accessed`, "true", {
+              expirationTtl: 2592000
+            });
+          }
+        } catch (error) {
+          console.error(`Failed to record photo access for ${id}:`, error);
+        }
       }
 
       if (photo.status === "ready") {

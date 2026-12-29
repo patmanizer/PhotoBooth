@@ -47,11 +47,14 @@ By default, uploads go to `/PhotoBooth/output` in the Dropbox account. Change
 folder. Create the destination folder in Dropbox before the first upload.
 Existing names are preserved by Dropbox autorename behavior.
 
-After upload, PhotoBooth creates a shared link and displays the saved photo
-beside a QR code for that link. The display lasts 12 seconds by default; change
-`DROPBOX_QR_DISPLAY_SECONDS` in `src/photo_booth/config.py` to adjust the
-duration. Anyone who scans the QR can access the shared link according to its
-Dropbox sharing settings.
+After upload, PhotoBooth displays the saved photo beside a QR code for its
+permanent Cloudflare URL. The QR screen returns to live view as soon as that URL
+is opened with a GET request, or after 20 seconds by default if it is not
+opened. Change `DROPBOX_QR_DISPLAY_SECONDS` in `src/photo_booth/config.py` to
+adjust the fallback duration. The Worker records the first GET request to
+`/p/<photo-id>` as an access, so link-preview services may also end the display
+early. Visitors are redirected to the Dropbox shared link according to its
+sharing settings.
 
 If no authorization code is set, Dropbox uploads are skipped. A Dropbox
 upload error is reported as a photo output error; the output file remains

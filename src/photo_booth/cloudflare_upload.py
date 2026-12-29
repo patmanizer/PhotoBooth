@@ -3,6 +3,7 @@
 import json
 import re
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from .config import CLOUDFLARE_API_SECRET, CLOUDFLARE_WORKER_URL
@@ -69,3 +70,44 @@ def mark_photo_ready(photo_id: str, dropbox_url: str) -> None:
         "/api/ready",
         {"id": photo_id, "dropbox_url": dropbox_url},
     )
+
+
+def photo_id_from_url(photo_url: str) -> str | None:
+    """Return the PhotoBooth ID for one of this Worker’s permanent URLs."""
+    parsed_url = urlsplit(photo_url)
+    worker_url = urlsplit(CLOUDFLARE_WORKER_URL)
+    match = re.fullmatch(r"/p/([a-zA-Z0-9_-]{6,64})", parsed_url.path)
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.netloc != worker_url.netloc
+        or match is None
+    ):
+        return None
+    return match.group(1)
+
+
+def photo_was_accessed(photo_id: str) -> bool:
+    """Check whether a visitor has opened a permanent PhotoBooth URL."""
+    if not _PHOTO_ID_PATTERN.fullmatch(photo_id):
+        raise ValueError("Invalid PhotoBooth photo ID")
+
+    request = Request(
+        f"{CLOUDFLARE_WORKER_URL}/api/status/{photo_id}",
+        headers={"User-Agent": "PhotoBooth/1.0"},
+    )
+    try:
+        with urlopen(request, timeout=3) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"Cloudflare photo status failed with HTTP {exc.code}: {detail}"
+        ) from exc
+    except (URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Cloudflare photo status request failed: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Cloudflare returned invalid photo status JSON") from exc
+
+    if not isinstance(result, dict) or not isinstance(result.get("accessed"), bool):
+        raise RuntimeError("Cloudflare returned invalid photo access status")
+    return result["accessed"]

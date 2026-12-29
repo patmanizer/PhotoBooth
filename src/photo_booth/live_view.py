@@ -20,6 +20,7 @@ from .capture import (
     save_capture_output,
 )
 from .background_removal import get_background_removal_session
+from .cloudflare_upload import photo_id_from_url, photo_was_accessed
 from .config import (
     COUNTDOWN_SECONDS,
     DROPBOX_QR_DISPLAY_SECONDS,
@@ -186,6 +187,7 @@ def stream_live_view():
     initialized = False
     hand_detector = None
     image_executor = ThreadPoolExecutor(max_workers=1)
+    photo_access_executor = ThreadPoolExecutor(max_workers=1)
     foreground_cycler = ForegroundCycler()
     cached_foreground = None
     cached_frame_size = None
@@ -235,12 +237,53 @@ def stream_live_view():
         dropbox_display_rendered_frame = None
         dropbox_display_countdown = None
         dropbox_display_until = None
+        dropbox_display_photo_id = None
+        photo_access_future = None
+        photo_access_future_id = None
+        next_photo_access_check_at = None
 
         # --------------------------------------------------
         # Live-view loop.
         # --------------------------------------------------
         while True:
+            if photo_access_future is not None and photo_access_future.done():
+                completed_photo_id = photo_access_future_id
+                try:
+                    was_accessed = photo_access_future.result()
+                except Exception as exc:
+                    log(f"Photo link access check failed: {exc}")
+                    next_photo_access_check_at = time.monotonic() + 5
+                else:
+                    if (
+                        was_accessed
+                        and completed_photo_id == dropbox_display_photo_id
+                    ):
+                        log("Photo link opened; returning to live view.")
+                        dropbox_display_frame = None
+                        dropbox_display_rendered_frame = None
+                        dropbox_display_countdown = None
+                        dropbox_display_until = None
+                        dropbox_display_photo_id = None
+                        next_photo_access_check_at = None
+                    else:
+                        next_photo_access_check_at = time.monotonic() + 1
+                photo_access_future = None
+                photo_access_future_id = None
+
             if dropbox_display_until is not None:
+                now = time.monotonic()
+                if (
+                    dropbox_display_photo_id is not None
+                    and photo_access_future is None
+                    and next_photo_access_check_at is not None
+                    and now >= next_photo_access_check_at
+                ):
+                    photo_access_future_id = dropbox_display_photo_id
+                    photo_access_future = photo_access_executor.submit(
+                        photo_was_accessed,
+                        photo_access_future_id,
+                    )
+
                 seconds_remaining = max(
                     0,
                     math.ceil(dropbox_display_until - time.monotonic()),
@@ -275,6 +318,8 @@ def stream_live_view():
                     dropbox_display_rendered_frame = None
                     dropbox_display_countdown = None
                     dropbox_display_until = None
+                    dropbox_display_photo_id = None
+                    next_photo_access_check_at = None
                 else:
                     continue
 
@@ -524,6 +569,10 @@ def stream_live_view():
                             dropbox_display_until = (
                                 time.monotonic() + DROPBOX_QR_DISPLAY_SECONDS
                             )
+                            dropbox_display_photo_id = photo_id_from_url(
+                                shared_url,
+                            )
+                            next_photo_access_check_at = time.monotonic()
                 except Exception as exc:
                     log(f"Photo output error: {exc}")
                 processing_future = None
@@ -673,5 +722,6 @@ def stream_live_view():
             camera.exit()
 
         image_executor.shutdown(wait=True)
+        photo_access_executor.shutdown(wait=True)
 
         log("Camera closed.")
